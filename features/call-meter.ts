@@ -57,6 +57,7 @@ export function endCallMeter(): void {
 
 promptSections.register({
   name: 'call-wrap-up',
+  turn: true,
   modes: ['call'],
   when: (ctx) => !!wrappingUp && ctx.character.id === wrappingUp,
   order: ORDER.brevity + 1,

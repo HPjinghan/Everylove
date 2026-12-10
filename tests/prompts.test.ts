@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '@/features';
 
 import { buildChatSystemPrompt, buildChatSystemPromptParts, buildHisNoteSystem, buildHisNoteUserPrompt, buildPostThreadUser, messageContextText } from '@/content/prompts';
+import { TURN_CONTEXT_HEAD, turnContextOf } from '@/core/prompt';
 import { setLang } from '@/lib/i18n';
 import {
   bondedCtx,
@@ -28,8 +29,25 @@ import {
 beforeEach(() => setLang('zh'));
 afterEach(() => setLang('zh'));
 
-describe('稳定段 / 动态段（D-175）', () => {
-  it('时间与记忆变了，稳定段一字不变、动态段在变；系统 prompt = 稳定段 + 动态段', () => {
+describe('稳定段 / 动态段 / 这一轮（D-175 / D-267）', () => {
+  it('只是时间往后走、她换了一句话：系统 prompt（稳定段 + 动态段）一字不变，变的都在「这一轮」那块', () => {
+    const a = buildChatSystemPromptParts(bondedUnlockedCustomCtx, NOW);
+    const b = buildChatSystemPromptParts({ ...bondedUnlockedCustomCtx, userText: '嗯' }, new Date(NOW.getTime() + 7 * 60_000));
+    expect(b.stable).toBe(a.stable);
+    expect(b.dynamic).toBe(a.dynamic);
+    expect(b.turn).not.toBe(a.turn);
+    expect(turnContextOf(a).split('\n')[0]).toBe(TURN_CONTEXT_HEAD);
+    expect(turnContextOf({ turn: '' })).toBe('');
+    expect(a.turn).toContain('[Now]');
+    expect(a.turn).toContain('[Your recent days]');
+    expect(b.turn).toContain('[This turn]');
+    expect(a.dynamic).not.toContain('[Now]');
+    // 初识：第几句话在「这一轮」，系统 prompt 不带逐轮在变的字
+    const s = buildChatSystemPromptParts(squareCtx, NOW);
+    expect(s.turn).toContain('[Right now]');
+    expect(s.dynamic).toBe('');
+  });
+  it('记忆变了、过了几天，稳定段一字不变、动态段在变；模型看到的全部 = 稳定段 + 动态段 + 这一轮', () => {
     const a = buildChatSystemPromptParts(bondedUnlockedCustomCtx, NOW);
     const later = new Date(NOW.getTime() + 3 * 86400_000 + 5 * 3600_000);
     const b = buildChatSystemPromptParts(
@@ -38,7 +56,7 @@ describe('稳定段 / 动态段（D-175）', () => {
     );
     expect(b.stable).toBe(a.stable);
     expect(b.dynamic).not.toBe(a.dynamic);
-    expect(buildChatSystemPrompt(bondedUnlockedCustomCtx, NOW)).toBe(`${a.stable}\n${a.dynamic}`);
+    expect(buildChatSystemPrompt(bondedUnlockedCustomCtx, NOW)).toBe(`${a.stable}\n${a.dynamic}\n${a.turn}`);
     // 稳定段里没有逐日变化的东西
     expect(a.stable).not.toMatch(/day \d+ together/);
     expect(a.stable).not.toContain('[Now]');

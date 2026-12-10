@@ -6,6 +6,8 @@
  * 记事本（note）只共用羁绊层的人设 / 台词样本 / 记忆 / 秘密，不带她的资料卡与聊天规则（D-098）。
  * 稳定段标 `stable: true`（D-175）：装配时稳定段按序在前、动态段在后，供应商拿稳定段作缓存前缀（tests/prompts.test.ts 快照锁定）。
  * 只在某些情况出现的段用 when（D-189：外出陌生人没有记忆 / 秘密 / 身边的人），不注册 -outing 影子段。
+ * 逐轮在变的段标 `turn: true`（D-267：此刻几点、按她这句话捞出来的最近的日子、第几句、这里的规矩里的计数）——不进系统 prompt，跟在历史后面，
+ * 系统 prompt 与历史才逐轮不变、连历史一起吃到缓存。不标的动态段要慢变（几轮到一天才变一次）。
  */
 
 import { scriptFor } from '@/content/characters';
@@ -112,13 +114,13 @@ promptSections.register({ name: 'circle', stable: true, modes: [...BONDED_FAMILY
 // TA 自己的作息（D-119）：羁绊层都知道自己接下来要干嘛
 promptSections.register({ name: 'his-schedule', modes: [...BONDED_FAMILY, 'outing'], when: notStranger, order: ORDER.circle, lines: (ctx, env) => hisScheduleBlock(ctx.bond?.hisEvents, dateKey(env.now)) });
 // TA 自己最近的日子（D-158）：记事本 + 帖子，紧跟日程；聊天 / 通话 / 外出熟人——记事本模式不带（写本子时另走用户消息）
-promptSections.register({ name: 'his-days', modes: [...BONDED_CHAT, 'outing'], when: notStranger, order: ORDER.circle, lines: (ctx, env) => hisDaysBlock(ctx, env.now) });
+promptSections.register({ name: 'his-days', turn: true, modes: [...BONDED_CHAT, 'outing'], when: notStranger, order: ORDER.circle, lines: (ctx, env) => hisDaysBlock(ctx, env.now) });
 promptSections.register({ name: 'voice-square', stable: true, modes: SQUARE, order: ORDER.voice, lines: (ctx) => squareVoiceBlock(ctx) });
 promptSections.register({ name: 'voice-bonded', stable: true, modes: BONDED_FAMILY, order: ORDER.voice, lines: (ctx, env) => bondedVoiceBlock(ctx, env.now) });
 promptSections.register({ name: 'voice-outing', stable: true, modes: OUTING, order: ORDER.voice, lines: (ctx, env) => outingVoiceBlock(ctx, env.now) });
 
 /* ── 时间与此刻 ── */
-promptSections.register({ name: 'now', modes: [...BONDED_FAMILY, 'outing'], order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
+promptSections.register({ name: 'now', turn: true, modes: [...BONDED_FAMILY, 'outing'], order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
 promptSections.register({ name: 'time-rules', stable: true, modes: BONDED_CHAT, order: ORDER.timeRules, lines: () => BONDED_TIME_RULES });
 promptSections.register({ name: 'birthday', modes: BONDED_CHAT, order: ORDER.birthday, lines: (ctx) => birthdayLine(ctx) });
 promptSections.register({ name: 'outing-moment', modes: OUTING, order: ORDER.moment, lines: (ctx) => [outingMomentLine(ctx)] });
@@ -137,7 +139,7 @@ promptSections.register({
 promptSections.register({ name: 'shared-memory', stable: true, modes: SOLO, order: ORDER.sharedMemory, lines: (ctx) => sharedMemoryBlock(ctx.character) });
 // 广场偶遇的记录（D-110）：初识与广场陌生人都记得见过她
 promptSections.register({ name: 'encounters', stable: true, modes: ['square', 'outing'], when: (ctx) => ctx.mode === 'square' || isStranger(ctx), order: ORDER.encounters, lines: (ctx) => encountersBlock(ctx) });
-promptSections.register({ name: 'square-situation', modes: SQUARE, order: ORDER.situation, lines: (ctx) => squareSituationLines(ctx) });
+promptSections.register({ name: 'square-situation', turn: true, modes: SQUARE, order: ORDER.situation, lines: (ctx) => squareSituationLines(ctx) });
 
 /* ── 记忆与秘密（只在羁绊层，商业承重墙；陌生人偶遇没有） ── */
 promptSections.register({ name: 'memory', modes: [...BONDED_FAMILY, 'post', 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx) => memoryBlockFor(ctx.bond?.memory) });
@@ -197,7 +199,7 @@ promptSections.register({ name: 'length-square', stable: true, modes: SQUARE, or
 promptSections.register({ name: 'length-bonded', stable: true, modes: ['bonded'], order: ORDER.length, lines: () => BONDED_LENGTH });
 
 /* ── 外出的规矩、旁白与纸条（D-254）：一人场接在外出的写法后面；多人场是主持人的一整套 ── */
-promptSections.register({ name: 'outing-rules', modes: OUTING, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing) });
+promptSections.register({ name: 'outing-rules', turn: true, modes: OUTING, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing) });
 promptSections.register({ name: 'outing-narrator', stable: true, modes: OUTING, order: ORDER.output + 1, lines: (ctx) => outingNarratorLines(ctx.outing) });
 
 promptSections.register({ name: 'scene-intro', stable: true, modes: SCENE, order: ORDER.intro, lines: () => [sceneIntroLine()] });
@@ -207,5 +209,5 @@ promptSections.register({ name: 'scene-manner', stable: true, modes: SCENE, orde
 promptSections.register({ name: 'scene-heart', stable: true, modes: SCENE, order: ORDER.markers, lines: (ctx) => sceneHeartLines(ctx.cast) });
 promptSections.register({ name: 'scene-output', stable: true, modes: SCENE, order: ORDER.output, lines: () => SCENE_OUTPUT_FORMAT });
 promptSections.register({ name: 'scene-where', modes: SCENE, order: ORDER.scene, lines: (ctx) => [sceneWhereLine(ctx)] });
-promptSections.register({ name: 'scene-now', modes: SCENE, order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
-promptSections.register({ name: 'scene-rules', modes: SCENE, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing, true) });
+promptSections.register({ name: 'scene-now', turn: true, modes: SCENE, order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
+promptSections.register({ name: 'scene-rules', turn: true, modes: SCENE, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing, true) });

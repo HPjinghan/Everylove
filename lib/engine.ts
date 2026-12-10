@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DARK_SIDE_PATTERN, darkSideReply, loveStyleByLabel } from '@/content/characters';
 import { buildChatSystemPromptParts, messageContextText, NARRATOR_TOKEN, NOTE_TOKEN, OPENING_STAGE_LINE } from '@/content/prompts';
-import { joinPromptParts } from '@/core/prompt';
+import { joinPromptParts, turnContextOf } from '@/core/prompt';
 import { stripReplyMarkers } from '@/core/markers';
 import { modes } from '@/core/modes';
 import type { Billing } from '@/core/usage';
@@ -96,7 +96,10 @@ export function describeAiError(e: unknown): string {
  * 更早的相处由记忆库的 summary 承接（仅羁绊层）。
  */
 export const HISTORY_ROUNDS = 20;
-/** 窗口一档滑动（D-175）：超过 HISTORY_ROUNDS + HISTORY_SLACK 轮才裁回 HISTORY_ROUNDS——前缀几轮不变，供应商的 prompt 缓存才命中 */
+/**
+ * 窗口一档滑动（D-175 / D-267）：超过 HISTORY_ROUNDS + HISTORY_SLACK 轮才裁，一次裁掉 HISTORY_SLACK 的整数倍轮——
+ * 之后 HISTORY_SLACK 轮内起点不动，前缀几轮不变，供应商的 prompt 缓存才命中（窗口在 20～25 轮之间）。
+ */
 export const HISTORY_SLACK = 5;
 
 /**
@@ -105,7 +108,7 @@ export const HISTORY_SLACK = 5;
  * - 甩图消息用 spoken 补回他说过的话（否则他会忘记自己刚说了什么）；
  * - 调用方传入的 history 若已含本轮用户消息，去掉以免重复；
  * - 同角色连续消息合并成一条；
- * - 只保留最近 HISTORY_ROUNDS 轮；
+ * - 只保留最近 HISTORY_ROUNDS～HISTORY_ROUNDS + HISTORY_SLACK 轮（一档一档滑）；
  * - 首条必须是 user（Anthropic 硬性要求；他先开口的会话补一条舞台提示）。
  */
 export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[] {
@@ -126,19 +129,20 @@ export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[]
     else turns.push({ role, content });
   }
 
-  // 只留最近 N 轮：从后往前数 user 轮；不到 N + SLACK 轮不裁（D-175：一档一档滑，前缀几轮不变）
+  // 只留最近 N～N + SLACK 轮：不到 N + SLACK 轮不裁；超过了从头裁掉 SLACK 的整数倍轮——
+  // 起点按「从头数第几轮」定，下一次再裁之前不动（从后往前数 N 轮的话每轮都在滑，前缀每轮都变，D-267）
   const userTotal = turns.filter((x) => x.role === 'user').length;
-  let userSeen = 0;
   let start = 0;
   if (userTotal > HISTORY_ROUNDS + HISTORY_SLACK) {
-    for (let i = turns.length - 1; i >= 0; i--) {
-      if (turns[i].role === 'user') {
-        userSeen++;
-        if (userSeen === HISTORY_ROUNDS) {
-          start = i;
-          break;
-        }
+    const drop = Math.floor((userTotal - HISTORY_ROUNDS) / HISTORY_SLACK) * HISTORY_SLACK;
+    let userSeen = 0;
+    for (let i = 0; i < turns.length; i++) {
+      if (turns[i].role !== 'user') continue;
+      if (userSeen === drop) {
+        start = i;
+        break;
       }
+      userSeen++;
     }
   }
   const windowed = turns.slice(start);
@@ -415,6 +419,8 @@ export async function generateReply(
       system: joinPromptParts(parts),
       cachePrefix: parts.stable,
       turns: buildTurns(ctx.history, ctx.userText),
+      // 此刻几点、按她这句话捞出来的、这一轮的提示（D-267）：不进系统 prompt，跟在历史后面
+      ...(parts.turn ? { turnContext: turnContextOf(parts) } : {}),
       maxTokens: REPLY_MAX_TOKENS,
       kind: 'reply',
       // 后台写的（TA 主动 / 召回 / 心跳）走便宜那家（D-176）

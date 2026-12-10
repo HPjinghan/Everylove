@@ -8,6 +8,7 @@ import { ORDER, promptSections } from '@/core/prompt';
 
 promptSections.register({
   name: 'mood-shift',
+  turn: true,
   modes: ['bonded'],
   order: ORDER.moodShift,
   lines: (ctx) => moodShiftLines(ctx),

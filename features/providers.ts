@@ -30,8 +30,9 @@ type Block = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' }
 const EPHEMERAL = { type: 'ephemeral' as const };
 
 /**
- * prompt 缓存（D-175）：系统 prompt 的稳定段单独一块打断点，动态段跟在后面；最后一条消息也打断点——
- * 下一轮请求的前缀（系统稳定段 + 到上一轮为止的历史）与这一轮相同，Anthropic 自动找最长命中的前缀，输入的大头只按缓存价计。
+ * prompt 缓存（D-175 / D-267）：系统 prompt 的稳定段单独一块打断点，慢变的动态段跟在后面；最后一条用户消息也打断点——
+ * 下一轮请求的前缀（系统 prompt + 到上一轮为止的历史）与这一轮相同，Anthropic 自动找最长命中的前缀，输入的大头只按缓存价计。
+ * 前提是系统 prompt 逐轮不变：逐轮在变的东西（此刻几点、这一轮的提示）走 turnContext，放在断点之后（withTurnContext）。
  * 历史窗口 20～25 轮一档滑动（lib/engine HISTORY_SLACK），不是每轮都掉最早一轮，前缀才稳得住。
  */
 function cachedSystem(req: ChatRequest): string | Block[] {
@@ -46,6 +47,22 @@ function cachedTurns(req: ChatRequest): (ChatTurn | { role: ChatTurn['role']; co
   if (!req.cachePrefix || !req.turns.length) return req.turns;
   const last = req.turns[req.turns.length - 1];
   return [...req.turns.slice(0, -1), { role: last.role, content: [{ type: 'text', text: last.content, cache_control: EPHEMERAL }] }];
+}
+
+/** 会话中途的 system 消息：现行模型认（2026-12-10 经网关实测）；别的模型把这一轮的上下文作为用户消息里断点之后的一块文字 */
+const MID_SYSTEM_OK = /^claude-haiku-5-5/;
+
+type Wire = ChatTurn | { role: ChatTurn['role'] | 'system'; content: string | Block[] };
+
+/** 把这一轮的上下文接在最后一条用户消息后面（D-267）：缓存断点在它之前，它怎么变都不动前面的缓存 */
+export function withTurnContext(req: ChatRequest, model: string): Wire[] {
+  const turns: Wire[] = cachedTurns(req);
+  const ctx = req.turnContext?.trim();
+  if (!ctx || !turns.length) return turns;
+  if (MID_SYSTEM_OK.test(model)) return [...turns, { role: 'system', content: ctx }];
+  const last = turns[turns.length - 1];
+  const blocks: Block[] = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
+  return [...turns.slice(0, -1), { role: last.role, content: [...blocks, { type: 'text', text: ctx }] }];
 }
 
 type SseEvent = {
@@ -164,7 +181,7 @@ const anthropic: ChatProvider = {
       model: CONFIG.anthropicModel,
       max_tokens: thinks ? req.maxTokens + THINKING_HEADROOM : req.maxTokens,
       system: cachedSystem(req),
-      messages: cachedTurns(req),
+      messages: withTurnContext(req, CONFIG.anthropicModel),
       // 回话要快要短：低 effort；任务类（记忆提取 / 解析）用默认 high
       ...(thinks && req.kind === 'reply' ? { output_config: { effort: 'low' } } : {}),
       ...(req.realtime && THINKING_ON_BY_DEFAULT.test(CONFIG.anthropicModel) ? { thinking: { type: 'disabled' } } : {}),
@@ -196,6 +213,14 @@ const anthropic: ChatProvider = {
   },
 };
 
+/** OpenAI 兼容的供应商：这一轮的上下文作为最后一条用户消息末尾的一段文字 */
+function withTailText(req: ChatRequest): ChatTurn[] {
+  const ctx = req.turnContext?.trim();
+  if (!ctx || !req.turns.length) return req.turns;
+  const last = req.turns[req.turns.length - 1];
+  return [...req.turns.slice(0, -1), { role: last.role, content: `${last.content}\n\n${ctx}` }];
+}
+
 const qianfan: ChatProvider = {
   id: 'qianfan',
   // 文字调用不再默认走千帆（D-205）：只留作开发者手动切换的备选；生图 / 看图 / 语音另走 lib/media、lib/imagegen
@@ -207,7 +232,8 @@ const qianfan: ChatProvider = {
       model: CONFIG.qianfanModel,
       // deepseek-v4-pro 是推理模型，思考 token 也算在 max_tokens 里；给足余量防止正文被截空
       max_tokens: Math.max(req.maxTokens, req.kind === 'reply' ? 1000 : 2000),
-      messages: [{ role: 'system', content: req.system }, ...req.turns],
+      // 这一轮的上下文（D-267）接在她这句后面：前面的 system 与历史逐轮不变，靠前缀相同自动命中缓存
+      messages: [{ role: 'system', content: req.system }, ...withTailText(req)],
     };
     let data: OpenAIJson;
     if (route === 'direct') {

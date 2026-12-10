@@ -6,7 +6,7 @@
  * 没洗出来标 failed、不重试。主动找她那条也可能带一张（lib/reach-out.ts applyMarkers）。
  */
 
-import { buildHisPhotoPrompt, HIS_PHOTO_MARK, HIS_PHOTO_PATTERN, hisPhotoLines, parseHisPhotoPayload, PHOTO_REQUEST_PATTERN } from '@/content/prompts';
+import { buildHisPhotoPrompt, HIS_PHOTO_MARK, HIS_PHOTO_PATTERN, hisPhotoLines, hisPhotoOfferLines, parseHisPhotoPayload, PHOTO_REQUEST_PATTERN } from '@/content/prompts';
 import { replyMarkers } from '@/core/markers';
 import { ORDER, promptSections } from '@/core/prompt';
 import { BONDED_CHAT } from '@/features/prompts';
@@ -26,9 +26,17 @@ promptSections.register({
   modes: BONDED_CHAT,
   // 紧跟钱包
   order: ORDER.gameplay + 14,
+  lines: (ctx) => (ctx.bond && imageKeyReady() ? hisPhotoLines() : []),
+});
+// 这一轮能不能主动拍一张（D-267）：选项逐轮在变，跟在历史后面
+promptSections.register({
+  name: 'his-photo-offer',
+  turn: true,
+  modes: BONDED_CHAT,
+  order: ORDER.gameplay + 14,
   lines: (ctx, env) => {
     if (!ctx.bond || !imageKeyReady()) return [];
-    return hisPhotoLines(extraOffered(ctx.bond, ctx.character, 'photo', ctx.history, env.now.getTime()));
+    return hisPhotoOfferLines(extraOffered(ctx.bond, ctx.character, 'photo', ctx.history, env.now.getTime()));
   },
 });
 

@@ -21,26 +21,34 @@ const TIER_LINES = {
   independent: "rarely, only when something's really up; and you don't make a thing of it",
 } as const;
 
-/**
- * 【你的钱包】：余额与「不是提款机」常驻；发红包 / 点外卖的暗号只在这一轮被给了选项时才写（D-130 概率 + 等级门 + 冷却，lib/extras.ts）
- */
-export function hisWalletLines(c: Character, w: HisWallet | undefined, offers: { redpacket: boolean; delivery: boolean }): string[] {
+/** 余额低到这个数以下这周不花了 */
+const WALLET_FLOOR = 10;
+
+/** 【你的钱包】常驻的几行：余额与「不是提款机」（系统 prompt 的动态段，余额变了才变） */
+export function hisWalletLines(w: HisWallet | undefined): string[] {
   const balance = w?.balance ?? 0;
-  const lines = [
+  return [
     `[Your wallet] You have your own money: balance ${money(balance)}${w?.job ? `, with a weekly income (${w.job})` : ''}.`,
     "- If she asks you for money, handle it as yourself — tease or refuse; you're not an ATM; money never settles anything.",
+    ...(balance < WALLET_FLOOR ? ["- Your balance is nearly gone; don't spend this week."] : []),
   ];
-  if (balance < 10) {
-    lines.push("- Your balance is nearly gone; don't spend this week.");
-    return lines;
-  }
+}
+
+/**
+ * 这一轮可以花钱（D-130 概率 + 等级门 + 冷却，lib/extras.ts）：发红包 / 点外卖的暗号只在被给了选项的这一轮才写——
+ * 逐轮在变，所以是「这一轮」的段（D-267），不进系统 prompt。
+ */
+export function hisWalletOfferLines(c: Character, w: HisWallet | undefined, offers: { redpacket: boolean; delivery: boolean }): string[] {
+  const balance = w?.balance ?? 0;
+  if (balance < WALLET_FLOOR) return [];
+  const lines: string[] = [];
   const ways = [
     offers.redpacket ? `to send her a red packet write ${RED_PACKET_FROM_HIM_MARK}` : '',
     offers.delivery ? `to order her food write ${DELIVERY_FROM_HIM_MARK} (price is a number in Coin, around 30 per order)` : '',
   ].filter(Boolean);
   if (ways.length) {
     lines.push(
-      `- This turn, if there's a reason, you may spend on her — on a separate final line (she can't see it; she receives a card): ${ways.join('; ')}.`,
+      `[Spending on her] This turn, if there's a reason, you may spend on her — on a separate final line (she can't see it; she receives a card): ${ways.join('; ')}.`,
       `- Reasons: she's tired / working late / sick / hasn't eaten / it's raining, a holiday or her birthday, something she just said she'd like to eat, returning her red packet; no reason, no line. Never exceed your balance; amount by who you are (${TIER_LINES[herShareTier(c)]}).`
     );
   }

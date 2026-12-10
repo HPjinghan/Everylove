@@ -86,6 +86,11 @@ export interface PromptSection {
    * 供应商把这一整块作为 prompt 缓存的前缀（Anthropic cache_control；千帆靠前缀相同自动命中）。不标 = 动态段。
    */
   stable?: boolean;
+  /**
+   * 这一轮才有的段（D-267）：逐轮在变的东西（此刻几点、按她这句话捞出来的、这一轮的提示）——不进系统 prompt，
+   * 装配成单独一块跟在历史后面；系统 prompt 与历史逐轮不变，供应商的缓存才连历史一起命中。与 stable 互斥。
+   */
+  turn?: boolean;
 }
 
 export const promptSections = createRegistry<PromptSection>('promptSections', (s) => s.name);
@@ -102,13 +107,25 @@ export function sectionsFor(mode: PromptMode): PromptSection[] {
     .sort((a, b) => orderFor(a, mode) - orderFor(b, mode));
 }
 
-/** 装配出的两块（D-175）：stable = 稳定段（缓存前缀），dynamic = 动态段；系统 prompt = 两块用 '\n' 接起来 */
+/**
+ * 装配出的三块（D-175 / D-267）：stable = 稳定段（缓存前缀），dynamic = 慢变的动态段（记忆 / 第几天 / 今天的日程，几轮到一天才变一次），
+ * turn = 这一轮才有的（跟在历史后面，不进系统 prompt）。系统 prompt = stable + dynamic。
+ */
 export interface SystemPromptParts {
   stable: string;
   dynamic: string;
+  turn: string;
 }
 
-/** 装配系统 prompt 的两块：稳定段按序在前、动态段按序在后，一行一个 '\n' */
+/** 这一轮那块单独发出去时的第一行（引擎加，见 turnContextOf）：告诉模型这不是她说的话 */
+export const TURN_CONTEXT_HEAD = '(This turn only — not said by her.)';
+
+/** 跟在历史后面发出去的那一块：没有这一轮的段就是空 */
+export function turnContextOf(p: Pick<SystemPromptParts, 'turn'>): string {
+  return p.turn ? `${TURN_CONTEXT_HEAD}\n${p.turn}` : '';
+}
+
+/** 装配三块：稳定段按序在前、动态段按序在后、这一轮的单独一块，一行一个 '\n' */
 export function assembleSystemPromptParts(ctx: EngineContext, opts: { mode?: PromptMode; now?: Date } = {}): SystemPromptParts {
   const mode = opts.mode ?? ctx.mode;
   const env: PromptEnv = { mode, now: opts.now ?? new Date() };
@@ -118,15 +135,21 @@ export function assembleSystemPromptParts(ctx: EngineContext, opts: { mode?: Pro
   }
   const on = secs.filter((s) => !s.when || s.when(ctx, env));
   const stable = on.filter((s) => s.stable).flatMap((s) => s.lines(ctx, env)).join('\n');
-  const dynamic = on.filter((s) => !s.stable).flatMap((s) => s.lines(ctx, env)).join('\n');
-  return { stable, dynamic };
+  const dynamic = on.filter((s) => !s.stable && !s.turn).flatMap((s) => s.lines(ctx, env)).join('\n');
+  const turn = on.filter((s) => s.turn).flatMap((s) => s.lines(ctx, env)).join('\n');
+  return { stable, dynamic, turn };
 }
 
-/** 装配系统 prompt（一整段文本） */
+/**
+ * 模型这一轮看到的全部指令（一整段文本）：系统 prompt + 这一轮那块。
+ * 没有历史要缓存的单次任务（TA 写记事本）直接拿它作系统 prompt；测试的快照也锁这一整段。
+ */
 export function assembleSystemPrompt(ctx: EngineContext, opts: { mode?: PromptMode; now?: Date } = {}): string {
-  return joinPromptParts(assembleSystemPromptParts(ctx, opts));
+  const p = assembleSystemPromptParts(ctx, opts);
+  return [joinPromptParts(p), p.turn].filter(Boolean).join('\n');
 }
 
-export function joinPromptParts(p: SystemPromptParts): string {
+/** 系统 prompt = 稳定段 + 慢变的动态段（这一轮那块不在里面） */
+export function joinPromptParts(p: Pick<SystemPromptParts, 'stable' | 'dynamic'>): string {
   return [p.stable, p.dynamic].filter(Boolean).join('\n');
 }

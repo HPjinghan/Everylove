@@ -17,18 +17,23 @@ export const HIS_PHOTO_PATTERN = /\[发图\s*([^\]]*)\]/;
 /** 她的话 / 舞台提示里出现这些 = 这一轮是「她要看」或「东西送到了」，发图不受主动那三道门管 */
 export const PHOTO_REQUEST_PATTERN = /看看|拍给|拍一张|拍张|发张|发一张|照片|图片|图给|长什么样|到了吗|送到|photo|pic|picture|写真|見せ|사진|보여/i;
 
-export function hisPhotoLines(offeredProactive: boolean): string[] {
-  const lines = [
+/** 【发照片】常驻的几行（系统 prompt）：她要看 / 东西送到时可以发；主动拍一张要这一轮给了选项才行（hisPhotoOfferLines） */
+export function hisPhotoLines(): string[] {
+  return [
     `[Sending photos] When she asks you to snap something for her, asks what something looks like, or the food / gift she ordered has just reached you — at these moments you may write ${HIS_PHOTO_MARK} on a separate final line of your reply (she can't see the line; she receives a photo).`,
     '- The first part follows what she wants to see: if she wants to see you (a selfie, you holding something, what you\'re wearing) write "自拍" and you are in the frame; if she wants to see a thing (the food, something on the desk, the view outside) write "东西" and the frame holds only the thing — no people, no hands. The second part is one sentence describing the actual picture (light, object, place).',
     "- In every case no one else is in the frame: no second person, no one else's hands, shadow or body; never photograph her.",
+    "- If she didn't ask and nothing has been delivered, don't send one — unless this turn's context says you may.",
   ];
-  lines.push(
-    offeredProactive
-      ? "- This turn, if it fits, you may also snap something on your own — what you're doing, what's on the desk, the view outside — for her; don't force it, only when the conversation gets there."
-      : "- If she didn't ask and nothing has been delivered, don't send one."
-  );
-  return lines;
+}
+
+/** 这一轮可以主动拍一张（D-130 三道门过了才给；逐轮在变，是「这一轮」的段，D-267） */
+export function hisPhotoOfferLines(offeredProactive: boolean): string[] {
+  return offeredProactive
+    ? [
+        `[Snapping one for her] This turn, if it fits, you may also snap something on your own — what you're doing, what's on the desk, the view outside — for her (${HIS_PHOTO_MARK} on a separate final line); don't force it, only when the conversation gets there.`,
+      ]
+    : [];
 }
 
 /** 暗号第一段：她要看人还是东西（缺省东西） */

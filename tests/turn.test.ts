@@ -214,7 +214,9 @@ describe('初识试聊', () => {
     const texts = chat.messages.map((m) => m.text);
     expect(texts.some((t) => t.includes('好奇'))).toBe(false);
     expect(texts.indexOf('嗯，我在。')).toBeLessThan(texts.length - 1);
-    expect(lastReq?.system).toContain('[Right now] You two just matched on a dating app');
+    // 第几句话逐轮在变（D-267）：走这一轮的上下文，不进系统 prompt
+    expect(lastReq?.turnContext).toContain('[Right now] You two just matched on a dating app');
+    expect(lastReq?.system).not.toContain('[Right now]');
     expect(lastReq?.system).toContain('[How curious this line made you]');
     expect(lastReq?.system).not.toContain('[What you remember]');
   });

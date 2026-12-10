@@ -8,6 +8,7 @@ import { ORDER, promptSections } from '@/core/prompt';
 
 promptSections.register({
   name: 'brevity',
+  turn: true,
   modes: ['square', 'bonded'],
   order: ORDER.brevity,
   lines: (ctx) => brevityLines(ctx),

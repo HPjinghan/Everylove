@@ -10,7 +10,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CardShell } from '@/components/card-bubble';
 import { showToast } from '@/components/toast';
-import { DELIVERY_FROM_HIM_MARK, DELIVERY_FROM_HIM_PATTERN, hisWalletLines, RED_PACKET_FROM_HIM_MARK, RED_PACKET_FROM_HIM_PATTERN } from '@/content/prompts';
+import { DELIVERY_FROM_HIM_MARK, DELIVERY_FROM_HIM_PATTERN, hisWalletLines, hisWalletOfferLines, RED_PACKET_FROM_HIM_MARK, RED_PACKET_FROM_HIM_PATTERN } from '@/content/prompts';
 import { Romance, themed } from '@/constants/theme';
 import { cardKinds } from '@/core/cards';
 import { replyMarkers } from '@/core/markers';
@@ -30,11 +30,19 @@ promptSections.register({
   modes: BONDED_CHAT,
   // 紧跟红包规则
   order: ORDER.gameplay + 12,
+  lines: (ctx) => (ctx.bond ? hisWalletLines(ctx.bond.wallet) : []),
+});
+// 这一轮能不能花（D-267）：选项逐轮在变，跟在历史后面
+promptSections.register({
+  name: 'his-wallet-offer',
+  turn: true,
+  modes: BONDED_CHAT,
+  order: ORDER.gameplay + 12,
   lines: (ctx, env) => {
     if (!ctx.bond) return [];
     const now = env.now.getTime();
     // 三道门（D-130）：等级 / 10 条冷却 / 概率——过了才把暗号给模型
-    return hisWalletLines(ctx.character, ctx.bond.wallet, {
+    return hisWalletOfferLines(ctx.character, ctx.bond.wallet, {
       redpacket: extraOffered(ctx.bond, ctx.character, 'redpacket', ctx.history, now),
       delivery: extraOffered(ctx.bond, ctx.character, 'delivery', ctx.history, now),
     });

@@ -34,13 +34,28 @@ describe('buildTurns', () => {
       { role: 'user', content: '在\n刚回来' },
     ]);
   });
-  it('历史超过 HISTORY_ROUNDS + HISTORY_SLACK 轮才裁回 HISTORY_ROUNDS 轮，再加本轮（D-175 一档一档滑）', () => {
+  const rounds = (n: number) => {
     const lines: [('me' | 'him'), string][] = [];
-    for (let i = 0; i < HISTORY_ROUNDS + HISTORY_SLACK + 1; i++) lines.push(['me', `q${i}`], ['him', `a${i}`]);
-    const turns = buildTurns(history(lines), 'last');
-    expect(turns.filter((t) => t.role === 'user')).toHaveLength(HISTORY_ROUNDS + 1);
-    expect(turns[0]).toEqual({ role: 'user', content: `q${HISTORY_SLACK + 1}` });
+    for (let i = 0; i < n; i++) lines.push(['me', `q${i}`], ['him', `a${i}`]);
+    return history(lines);
+  };
+  it('历史超过 HISTORY_ROUNDS + HISTORY_SLACK 轮才裁，一次裁掉 HISTORY_SLACK 轮，再加本轮（D-175 一档一档滑）', () => {
+    const turns = buildTurns(rounds(HISTORY_ROUNDS + HISTORY_SLACK + 1), 'last');
+    expect(turns.filter((t) => t.role === 'user')).toHaveLength(HISTORY_ROUNDS + 1 + 1);
+    expect(turns[0]).toEqual({ role: 'user', content: `q${HISTORY_SLACK}` });
     expect(turns[turns.length - 1]).toEqual({ role: 'user', content: 'last' });
+  });
+  it('裁过之后 HISTORY_SLACK 轮内起点不动：上一轮发出去的是这一轮的前缀；再满一档才往前挪（D-267）', () => {
+    const base = HISTORY_ROUNDS + HISTORY_SLACK + 1;
+    for (let n = base; n < base + HISTORY_SLACK - 2; n++) {
+      const a = buildTurns(rounds(n), `q${n}`);
+      const b = buildTurns(rounds(n + 1), `q${n + 1}`);
+      expect(a[0].content).toBe(`q${HISTORY_SLACK}`);
+      expect(b.slice(0, a.length)).toEqual(a);
+    }
+    const next = buildTurns(rounds(HISTORY_ROUNDS + HISTORY_SLACK * 2), 'last');
+    expect(next[0]).toEqual({ role: 'user', content: `q${HISTORY_SLACK * 2}` });
+    expect(next.filter((t) => t.role === 'user')).toHaveLength(HISTORY_ROUNDS + 1);
   });
   it('不到 HISTORY_ROUNDS + HISTORY_SLACK 轮不裁：前缀几轮不变，缓存才命中', () => {
     const lines: [('me' | 'him'), string][] = [];
