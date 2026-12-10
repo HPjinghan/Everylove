@@ -5,6 +5,9 @@
  *
  * 客户端协议：POST { service, body, billing?, tz? }，service ∈
  *   qianfan.chat / qianfan.images / qianfan.musesteamer / anthropic.messages（JSON；Claude 经 LLM Gateway，D-216。Secrets：LLMGATEWAY_API_KEY）
+ *   vod.images（百度点播「能力调用」的 gpt-image，D-266：千帆下线 Qwen-Image 之后非动漫画风的文生图；质量档由服务器定（VOD_IMAGE_QUALITY），
+ *     结果统一回 { data: [{ b64: data URI }] }。Secrets：VOD_API_KEY（和千帆不是同一把）/ VOD_BASE_URL（默认新加坡）/ VOD_IMAGE_MODELS / VOD_IMAGE_QUALITY；
+ *     没配返回 503「vod not configured」）
  *   baidu.asr / baidu.asr_pro（百度语音识别，JSON；D-073）
  *   baidu.tts（百度短文本语音合成 tsn.baidu.com/text2audio，body 为表单字段对象；D-073）
  *   asr.transcribe（Whisper 协议识别，日 / 韩用；D-139。Secrets：ASR_BASE_URL / ASR_API_KEY / ASR_MODEL；没配返回 503「asr not configured」，客户端回落百度）
@@ -18,7 +21,7 @@
  *
  * 限流（D-166）：`increment_ai_usage(p_user, p_day, p_limit)` 是 security definer 的原子自增（insert … on conflict … where count < limit），
  * 用 service role 调（客户端对 ai_usage 表没有任何权限，改不了自己的计数）；匿名游客与真账号各一档：AI_GUEST_DAILY_LIMIT（默认 100）/ AI_DAILY_LIMIT（默认 500）。
- * 白名单（D-166）：模型只认 ANTHROPIC_MODELS / QIANFAN_CHAT_MODELS / QIANFAN_IMAGE_MODELS（逗号分隔，Secrets 可改，默认 = 客户端 core/config.ts 的默认值）；
+ * 白名单（D-166）：模型只认 ANTHROPIC_MODELS / QIANFAN_CHAT_MODELS / QIANFAN_IMAGE_MODELS / VOD_IMAGE_MODELS（逗号分隔，Secrets 可改，默认 = 客户端 core/config.ts 的默认值）；
  * max_tokens 封顶 AI_MAX_TOKENS（默认 8192）；生图 n 固定 1、size 只认 1024x1024；合成文本 ≤ 1000 字；识别音频 base64 ≤ 8 MB；请求体 ≤ 4 MB。
  * 记账（D-217）：余额只在服务器（public.wallets，supabase/wallet.sql）。每次生成前按 billing（user 她发起的 / house 平台出的 / included 通话里的；
  * 不写 = house，老包只受后台保险丝管）问 gateReason，不够回 402 { error: 'blocked', reason }；上游成功后按真实用量 wallet_charge，
@@ -68,6 +71,13 @@ const list = (name: string, fallback: string) =>
 const ANTHROPIC_MODELS = list('ANTHROPIC_MODELS', 'claude-haiku-5-5,claude-sonnet-5-5,claude-sonnet-5,claude-opus-5');
 const QIANFAN_CHAT_MODELS = list('QIANFAN_CHAT_MODELS', 'deepseek-v4-pro,qwen3.5-397b-a17b');
 const QIANFAN_IMAGE_MODELS = list('QIANFAN_IMAGE_MODELS', 'qwen-image,musesteamer-air-image');
+/** 百度点播「能力调用」的 gpt-image（D-266）：key 和千帆不是同一把；地域跟着 key 走，默认新加坡 */
+const VOD_KEY = Deno.env.get('VOD_API_KEY') ?? '';
+const VOD_BASE = (Deno.env.get('VOD_BASE_URL') ?? 'https://eos-sg.aigc.exp.bcevod.com').replace(/\/+$/, '');
+const VOD_IMAGE_MODELS = list('VOD_IMAGE_MODELS', 'gpt-image-2');
+/** 质量档由服务器定（一张的成本差几倍），客户端传什么都不认 */
+const VOD_QUALITY_IN = Deno.env.get('VOD_IMAGE_QUALITY') ?? '';
+const VOD_IMAGE_QUALITY = ['low', 'medium', 'high'].includes(VOD_QUALITY_IN) ? VOD_QUALITY_IN : 'medium';
 
 const BODY_MAX_BYTES = 4 * 1024 * 1024;
 const AUDIO_B64_MAX = 8 * 1024 * 1024;
@@ -153,6 +163,18 @@ function qianfanImageBody(b: Rec, muse: boolean): Rec {
     if (neg) out.negative_prompt = neg;
   }
   return out;
+}
+
+/** 点播的文生图（D-266）：只放行模型与描述；n 固定 1、尺寸只认 1024x1024，质量档服务器定，出 JPEG（比 PNG 小一个量级，手机上取得快） */
+function vodImageBody(b: Rec): Rec {
+  return {
+    model: oneOf(b.model, VOD_IMAGE_MODELS, 'model'),
+    prompt: str(b.prompt, IMAGE_PROMPT_MAX, 'prompt'),
+    n: 1,
+    size: oneOf(b.size ?? '1024x1024', ['1024x1024'], 'size'),
+    quality: VOD_IMAGE_QUALITY,
+    output_format: 'jpeg',
+  };
 }
 
 const ELEVEN_KEY = Deno.env.get('ELEVENLABS_API_KEY') ?? '';
@@ -284,6 +306,35 @@ async function relayJson(r: Response, meter?: Meter): Promise<Response> {
   return new Response(text, { status: r.status, headers });
 }
 
+/**
+ * 点播的生图结果（D-266）：上游回 data[].b64_json，这里统一成 { data: [{ b64: data URI }] }——客户端只认这一种。
+ * 上游的 401 / 403 是我们的 key 出了问题，不是她没登录：换成 502，别和本函数的 401 混在一起。
+ */
+async function vodImage(r: Response, service: string, meter?: Meter): Promise<Response> {
+  const text = await r.text();
+  if (!r.ok) {
+    console.warn('[ai] vod error', service, r.status, text.slice(0, 300));
+    return json({ error: 'upstream', status: r.status, message: upstreamMessage(text) }, r.status === 401 || r.status === 403 ? 502 : r.status);
+  }
+  let data: { data?: { b64_json?: string }[]; output_format?: string; usage?: Rec } | null = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    /* 不是 JSON：按没有图处理 */
+  }
+  const b64 = data?.data?.[0]?.b64_json;
+  if (!b64) {
+    console.warn('[ai] vod no image', service, text.slice(0, 300));
+    return json({ error: 'upstream', status: 502, message: 'no image' }, 502);
+  }
+  // 真实用量记一行：一张图花了多少 token，对成本用
+  console.log('[ai] vod ok', service, VOD_IMAGE_QUALITY, JSON.stringify(data?.usage ?? {}));
+  const usage = { ...(data?.usage ?? {}), generated_images: 1 };
+  const view = meter ? await chargeAfter(meter, { usage }) : null;
+  const format = data?.output_format === 'jpeg' || data?.output_format === 'webp' ? data.output_format : 'png';
+  return json({ data: [{ b64: `data:image/${format};base64,${b64}` }], usage }, 200, view);
+}
+
 /** 上游是 JSON 就透传；是二进制音频就包成 { audio_base64 }（客户端统一处理） */
 async function audioOrJson(r: Response, meter?: Meter): Promise<Response> {
   const contentType = r.headers.get('content-type') ?? '';
@@ -353,6 +404,7 @@ function meterKindOf(service: string, body: Rec): MeterKind | null {
       return JSON.stringify(body.messages ?? '').includes('"image_url"') ? 'vision' : 'chat';
     case 'qianfan.images':
     case 'qianfan.musesteamer':
+    case 'vod.images':
       return 'image';
     case 'baidu.asr':
     case 'baidu.asr_pro':
@@ -681,6 +733,17 @@ Deno.serve(async (req) => {
         if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(charge);
       }
       return new Response(r.body, { status: 200, headers: { 'content-type': 'audio/pcm', 'x-sample-rate': String(TTS_STREAM_RATE) } });
+    }
+
+    // 百度点播的 gpt-image（D-266）：非动漫画风的文生图；key 和千帆不是同一把
+    if (service === 'vod.images') {
+      if (!VOD_KEY) return json({ error: 'vod not configured' }, 503);
+      const r = await fetch(`${VOD_BASE}/v1/images/generations`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${VOD_KEY}` },
+        body: JSON.stringify(vodImageBody(body)),
+      });
+      return vodImage(r, service, meter);
     }
 
     // 千帆 v2 与百度语音同一把 bce-v3 key

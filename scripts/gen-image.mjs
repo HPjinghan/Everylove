@@ -5,7 +5,7 @@
  *
  * 用法（位置参数 / -f / stdin 都是 user 部分）：
  *   node scripts/gen-image.mjs --art anime "这一张画什么"        # 动漫 → 自动走蒸汽机
- *   node scripts/gen-image.mjs --art shojo -f user.txt           # 其余画风 → qwen-image
+ *   node scripts/gen-image.mjs --art shojo -f user.txt           # 其余画风 → gpt-image-2（百度点播，要 VOD_API_KEY）
  *   echo "prompt" | node scripts/gen-image.mjs --art korean --open
  *   node scripts/gen-image.mjs --list                            # 列出画风 ID
  *
@@ -26,7 +26,7 @@
  *   --guidance X         0-20，默认 4（蒸汽机不支持）
  *   --no-extend          关掉平台的 prompt 改写（prompt_extend=false，所写即所画）
  *   --size WxH           默认 1024x1024（与工程一致）
- *   --n N                张数（qwen-image 只支持 1）
+ *   --n N                张数（gpt-image 只发 1）
  *   --out DIR            输出目录（默认 scripts/out）
  *   --open               生成后用系统看图器打开
  *   --dry                只打印最终请求体，不真的调 API

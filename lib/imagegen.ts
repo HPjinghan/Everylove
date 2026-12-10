@@ -1,9 +1,9 @@
 /**
- * 图像生成：Qwen 文生图，走百度千帆 v2 同步接口（与聊天共用一把千帆 key，D-014）。
- * D-037 起只剩一个用途：**立绘**——捏＋时生成一次（或开发者面板为种子角色生成），
- * 存本机，作头像与卡面用。会话内生图（初见画面/羁绊画面）已下线：聊天与初见回归纯文本。
+ * 图像生成（文生图）：两家——动漫画风与 TA 自己拍的走百度千帆的蒸汽机（与聊天共用一把千帆 key，D-014）；
+ * 其余画风走百度点播的 gpt-image-2（D-266：千帆退役了 Qwen-Image；点播的 key 只在服务器，一律经服务端代理）。
+ * 用途：立绘、外出拍照、TA 在聊天里发来的照片、传记配图、X 的随手拍。
  * 红线约束写死在 prompt：暧昧合规、不做真人。
- * 生成图下载到本机（图片 URL 24 小时过期，资产不能丢）。
+ * 生成图存到本机（千帆给的图片地址 24 小时过期、点播只回图片数据，资产不能丢）。
  */
 
 import * as FileSystem from 'expo-file-system/legacy';
@@ -40,14 +40,34 @@ async function downloadTo(url: string, subdir: string, name: string): Promise<st
   return dl.uri;
 }
 
+/**
+ * 取回一张生成的图存到本机：上游给地址就下载；给 data URI 就直接写文件（百度点播的 gpt-image 只回图片数据、不给地址，D-266）。
+ */
+async function saveImage(first: { url?: string; b64?: string } | undefined, subdir: string, name: string): Promise<string> {
+  if (first?.b64) {
+    const m = /^data:image\/(\w+);base64,([\s\S]+)$/.exec(first.b64);
+    if (!m) throw new Error('bad image data');
+    const dir = `${FileSystem.documentDirectory}${subdir}/`;
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+    const local = `${dir}${name}.${m[1] === 'png' || m[1] === 'webp' ? m[1] : 'jpg'}`;
+    await FileSystem.writeAsStringAsync(local, m[2], { encoding: FileSystem.EncodingType.Base64 });
+    return local;
+  }
+  if (!first?.url) throw new Error('no image url');
+  return downloadTo(first.url, subdir, name);
+}
+
 /** 百度蒸汽机 Air-Image 走专用端点（通用端点对它不回，2026-09-02 实测；D-071）；它不收 n */
 const MUSE_MODEL_PREFIX = 'musesteamer';
-/** 生图等待上限（D-109）：qwen-image 约 1 分钟、偶尔更久；蒸汽机约 10 秒 */
+/** 百度点播的 gpt-image（D-266）：只经服务端代理（App 里没有它的 key），不收 n 与反向提示，质量档服务器定 */
+const VOD_MODEL_PREFIX = 'gpt-image';
+/** 生图等待上限（D-109）：gpt-image 约 40 秒、偶尔更久；蒸汽机约 10 秒 */
 const IMAGE_TIMEOUT_MS = 180_000;
 
 /**
- * 千帆同步文生图（本地 key 直连，无 key 走服务端代理），下载到本机后返回本地 URI。
- * model 由画风决定（D-076：动漫 → 蒸汽机，其余 → qwen-image）；不传按工程默认。
+ * 同步文生图，存到本机后返回本地 URI。
+ * model 由画风决定（D-076：动漫 → 蒸汽机；其余 → 百度点播的 gpt-image，D-266）；不传按工程默认。
+ * 蒸汽机本地有千帆 key 就直连、没有走服务端代理；gpt-image 一律走服务端代理。
  */
 async function generateImage(prompt: string, subdir = 'portraits', model: string = QIANFAN_IMAGE_MODEL, billing: Billing = 'user'): Promise<string> {
   // 生成闸门（D-133）：流量用完了就不画；TA 自己拍的看平台的保险丝（D-210）
@@ -55,12 +75,14 @@ async function generateImage(prompt: string, subdir = 'portraits', model: string
   if (blocked) throw new GenerationBlockedError(blocked);
   const key = imageKey();
   const muse = model.startsWith(MUSE_MODEL_PREFIX);
-  // qwen-image 带反向提示（D-092：别把名字画进画面）；蒸汽机不收该参数
-  const body = muse
-    ? { model, prompt, size: '1024x1024' }
-    : { model, prompt, size: '1024x1024', n: 1, negative_prompt: PORTRAIT_NEGATIVE };
-  let data: { data?: { url?: string }[]; usage?: { generated_images?: number; output_tokens?: number; total_tokens?: number } };
-  if (key) {
+  const vod = model.startsWith(VOD_MODEL_PREFIX);
+  // 千帆的通用端点带反向提示（D-092：别把名字画进画面）；蒸汽机与 gpt-image 不收该参数（同样的要求写在 PORTRAIT_SYSTEM 里）
+  const body =
+    muse || vod
+      ? { model, prompt, size: '1024x1024' }
+      : { model, prompt, size: '1024x1024', n: 1, negative_prompt: PORTRAIT_NEGATIVE };
+  let data: { data?: { url?: string; b64?: string }[]; usage?: { generated_images?: number; output_tokens?: number; total_tokens?: number } };
+  if (key && !vod) {
     const endpoint = muse
       ? 'https://qianfan.baidubce.com/v2/musesteamer/images/generations'
       : 'https://qianfan.baidubce.com/v2/images/generations';
@@ -73,20 +95,20 @@ async function generateImage(prompt: string, subdir = 'portraits', model: string
     if (!res.ok) throw new Error(`Qianfan image ${res.status}: ${res.text.slice(0, 160)}`);
     data = JSON.parse(res.text);
   } else {
-    data = await proxyJson(muse ? 'qianfan.musesteamer' : 'qianfan.images', body, { timeoutMs: IMAGE_TIMEOUT_MS, billing });
+    data = await proxyJson(vod ? 'vod.images' : muse ? 'qianfan.musesteamer' : 'qianfan.images', body, { timeoutMs: IMAGE_TIMEOUT_MS, billing });
   }
-  const url = data.data?.[0]?.url;
-  if (!url) throw new Error('no image url');
+  const first = data.data?.[0];
+  if (!first?.url && !first?.b64) throw new Error('no image url');
   // 一律按张（D-219）：API 报了张数就用它，否则 1 张
   const u = data.usage;
   const images = u?.generated_images && u.generated_images > 0 ? u.generated_images : 1;
-  reportUsage({ kind: 'image', provider: model, images, billing, estimated: !u, metered: !key });
-  return downloadTo(url, subdir, uid('img'));
+  reportUsage({ kind: 'image', provider: model, images, billing, estimated: !u, metered: vod || !key });
+  return saveImage(first, subdir, uid('img'));
 }
 
 // 立绘 prompt（画风表 / system / 红线）在 content/prompts/portrait.ts（D-017/D-087）
 
-/** TA 自己拍的（平台出）一律走蒸汽机：一张约 $0.007，qwen-image 的五分之一（D-235） */
+/** TA 自己拍的（平台出）一律走蒸汽机：一张约 $0.007，比另一家便宜得多（D-235） */
 const HOUSE_PHOTO_MODEL = 'musesteamer-air-image';
 
 /** 外出拍照（D-051）：她主动按快门的场景照——非会话自动投放（D-037 纪律不变）；模型跟角色画风走（D-076）。TA 自己拍的传 house（D-210），走便宜的那家（D-235） */

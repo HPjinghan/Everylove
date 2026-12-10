@@ -30,7 +30,7 @@ export async function proxyAvailable(): Promise<boolean> {
 }
 
 /**
- * 带超时、可取消的请求（D-109 / D-171）：RN 的 fetch 不能设超时，iOS 会落到 NSURLSession 默认 60 秒——生图（qwen-image 约 1 分钟）经代理常常超过，
+ * 带超时、可取消的请求（D-109 / D-171）：RN 的 fetch 不能设超时，iOS 会落到 NSURLSession 默认 60 秒——生图（gpt-image 约 40 秒、偶尔更久）经代理常常超过，
  * 客户端只看到「Network request failed」。用 XMLHttpRequest 的 timeout 显式设；超时 / 断网 / 取消都抛带原因的 Error。
  * 全 App 的直连（聊天 / 看图 / 识别 / 合成 / 生图 / 天气 / 地图）与代理都走这里，不再有裸 fetch。
  */

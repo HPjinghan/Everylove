@@ -20,7 +20,7 @@ vi.mock('@/lib/proxy', () => ({
 }));
 
 vi.mock('@/lib/imagegen', () => ({
-  QIANFAN_IMAGE_MODEL: 'qwen-image',
+  QIANFAN_IMAGE_MODEL: 'gpt-image-2',
   imageKeyReady: () => true,
   generateScenePhoto: async () => 'file:///tmp/photo.jpg',
   portraitSource: () => undefined,

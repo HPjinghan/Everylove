@@ -33,12 +33,16 @@ export function costTokens(u: TokenUsage): number {
   const n = (u.input ?? 0) + (u.cacheRead ?? 0) * TOKEN_WEIGHT.cacheRead + (u.cacheWrite ?? 0) * TOKEN_WEIGHT.cacheWrite + (u.output ?? 0) * TOKEN_WEIGHT.output;
   return Math.round(n);
 }
-/** 生图一张（D-219 按张、不看供应商怎么计费）：qwen-image（动漫以外的画风）60、蒸汽机（动漫）50（D-234） */
-export type ImageModel = 'qwen' | 'muse';
-export const IMAGE_MB: Record<ImageModel, number> = { qwen: 60, muse: 50 };
+/**
+ * 生图一张（D-219 按张、不看供应商怎么计费）：蒸汽机（动漫）50（D-234）；百度点播的 gpt-image（动漫以外的画风，D-266）60——
+ * 沿用它替下的 qwen-image 那一档（一张成本约 $0.054，卖价要不要跟着调见 OPEN_QUESTIONS #43）；qwen 60 是千帆退役前的旧档，留给老包。
+ */
+export type ImageModel = 'qwen' | 'muse' | 'gpt';
+export const IMAGE_MB: Record<ImageModel, number> = { qwen: 60, muse: 50, gpt: 60 };
 /** 模型名 / 代理服务名 → 哪一档（认不出的按 qwen 算） */
 export function imageModelOf(name: string): ImageModel {
-  return /musesteamer/.test(name) ? 'muse' : 'qwen';
+  if (/musesteamer/.test(name)) return 'muse';
+  return /gpt-image|^vod\./.test(name) ? 'gpt' : 'qwen';
 }
 export const VISION_MB = 3;
 /** 她的语音识别（D-211）：按录音时长折流量，2 RB / 分钟（D-234） */

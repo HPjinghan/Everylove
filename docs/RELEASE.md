@@ -34,6 +34,7 @@
 - 推送密钥**没有生成**（本机通知用不着，做远程推送时 `eas credentials` 补，不用重新 build）。
 - EAS production 环境变量：`EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY`（Expo 项目没换，原样可用）；Supabase Apple provider 的 Client IDs 要含 `com.biibit.ringring`。
 - Supabase Auth 已开 **Anonymous sign-ins**（D-088）：分发包没本地 key，游客靠匿名会话走服务端代理；关掉它 = 没登录的人聊不了。
+- **生图的服务器配置**（D-266）：Supabase Edge Functions 的 Secrets 要有 `VOD_API_KEY`（百度点播「能力调用」的 key，和千帆不是同一把；可选 `VOD_BASE_URL` 默认新加坡、`VOD_IMAGE_QUALITY` 默认 medium），填好后重新部署 `ai` 函数（`npx supabase functions deploy ai --project-ref ehdqdibvvzxcnzekqhmq`）。没填时动漫以外的画风生图回 503。**2026-12-10：代码已就位，key 还没填、函数还没部署**——先做这两步，再发热更（新客户端才会走 `vod.images`）。
 - 出口合规已在 app.json 预答（`ITSAppUsesNonExemptEncryption=false`），TestFlight 里不会再弹「缺少合规证明」。
 - **迁主体的代价**：Sign in with Apple 给的用户 ID 按 Team 分——老测试员在新包里用 Apple 登录会变成 Supabase 里的新用户，旧存档还挂在旧账号下（要接回就在 Supabase 后台把 `snapshots` 的 user_id 改过去）；邮箱验证码登录不受影响。新旧两个包是两个 App，能同时装，本机存档不互通。
 

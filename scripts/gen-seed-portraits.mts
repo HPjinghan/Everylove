@@ -5,7 +5,7 @@
  *   node --import tsx scripts/gen-seed-portraits.mts --only shen-zhiyan,hu-bugui
  * prompt 与 App 内完全一致（content/prompts/portrait.ts 的 buildPortraitPrompt，模型按画风 imageModelFor）；
  * 出图先落 scripts/out/（含参数与完整 prompt），再拷到 assets/portraits/<id>.jpg——content/portraits.ts 按 id require。
- * key 读 .env.local 的 EXPO_PUBLIC_QIANFAN_API_KEY（gen-image-core 同一套）。
+ * key 读 .env.local（gen-image-core 同一套）：蒸汽机用 EXPO_PUBLIC_QIANFAN_API_KEY，gpt-image 用 VOD_API_KEY（D-266）。
  * 千帆文生图按分钟限频（RPM）：默认串行，撞到 429 等一会儿重试。
  */
 

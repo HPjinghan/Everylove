@@ -22,7 +22,8 @@ export const CONFIG = {
   engine: process.env.EXPO_PUBLIC_AI_ENGINE ?? '',
 
   /* ── 生图 / 看图（千帆同一把 key） ── */
-  qianfanImageModel: process.env.EXPO_PUBLIC_QIANFAN_IMAGE_MODEL || 'qwen-image',
+  // D-266：千帆 2026-11-23 退役了 Qwen-Image——非动漫画风的文生图改走百度点播的 gpt-image（名字以 gpt-image 开头的只经服务端代理，App 里没有它的 key）；蒸汽机仍在千帆
+  qianfanImageModel: process.env.EXPO_PUBLIC_QIANFAN_IMAGE_MODEL || 'gpt-image-2',
   qianfanVisionModel: process.env.EXPO_PUBLIC_QIANFAN_VISION_MODEL || 'qwen3.5-397b-a17b',
 
   /* ── 百度语音（同一把千帆 key） ── */
