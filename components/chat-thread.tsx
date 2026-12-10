@@ -40,6 +40,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, ConfirmSheet, showAlert, type SheetAction } from '@/components/action-sheet';
 import { CardShell } from '@/components/card-bubble';
 import { CharAvatar } from '@/components/char-avatar';
+import { noteComposing } from '@/components/composing';
 import { MingCute } from '@/components/mingcute';
 import { PhotoViewer, Polaroid, type ViewerShot } from '@/components/polaroid';
 import { DevelopingFilm } from '@/components/developing';
@@ -598,6 +599,7 @@ export function ChatThread({
     const text = draft.trim();
     if (!text || inputDisabled) return;
     setDraft('');
+    noteComposing('');
     if (noteMode && onSendNote) {
       setNoteMode(false);
       haptic.tap();
@@ -851,7 +853,10 @@ export function ChatThread({
               multiline
               style={[styles.input, noteMode && styles.inputNote, inputDisabled && styles.inputDisabled]}
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={(v) => {
+                setDraft(v);
+                noteComposing(v);
+              }}
               selection={forcedSel}
               onSelectionChange={(e) => {
                 setSel(e.nativeEvent.selection);

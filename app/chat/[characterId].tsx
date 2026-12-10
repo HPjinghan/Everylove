@@ -29,6 +29,7 @@ import { Card } from '@/components/card';
 import { CharAvatar } from '@/components/char-avatar';
 import { CharacterSheet } from '@/components/character-sheet';
 import { ChatThread, type ReplyRef } from '@/components/chat-thread';
+import { isComposing } from '@/components/composing';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { micGate } from '@/components/voice-gate';
 import { scriptFor } from '@/content/characters';
@@ -115,7 +116,7 @@ export default function SquareChatScreen() {
 
   // 回合走底座管线（D-086）：心动记账、暗面路由、心动满的 offer 都在管线与钩子里
   const scope = squareScope(character.id);
-  const ui = { typing: setTyping };
+  const ui = { typing: setTyping, stillTyping: isComposing };
   const onSend = (text: string, replyTo?: ReplyRef) => void sendText(scope, text, { replyTo, ui });
   const onSendVoice = (uri: string, durationMs: number) => void sendVoice(scope, uri, durationMs, ui);
   const onSendImage = (uri: string) => void sendImage(scope, uri, ui);

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/features';
 
 import { chatProviders, type ChatRequest } from '@/core/providers';
-import { landReply, resendTurn, sendText, turnHooks } from '@/core/turn';
+import { BURST, landReply, resendTurn, sendCard, sendText, turnHooks } from '@/core/turn';
 import { HEART_FALLBACK, HEART_FULL, heartPaceOf } from '@/lib/bond';
 import { herShareTier } from '@/lib/her-share';
 import { passcodeWillingToday } from '@/lib/phone';
@@ -133,6 +133,88 @@ describe('亲密会话', () => {
     // 屏上顺序：她三句都先在，TA 的两条在后
     const tail = useAppStore.getState().bonds.find((b) => b.id === bondId)!.messages.slice(-5).map((m) => m.text);
     expect(tail).toEqual(['第一句', '第二句', '第三句', '回 1', '回 2']);
+  });
+
+  describe('连发并一轮（D-268）', () => {
+    const start = () => {
+      const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
+      const reqs: ChatRequest[] = [];
+      onReply = (req) => {
+        if (req.kind !== 'reply') return '{}';
+        reqs.push(req);
+        return `回 ${reqs.length}`;
+      };
+      return { scope: { mode: 'bonded' as const, bondId }, reqs, bondId };
+    };
+
+    it('她发完一条紧接着又发一条：TA 等一小会儿，两条合成一轮只回一次，历史不重复', async () => {
+      vi.useFakeTimers();
+      try {
+        const { scope, reqs, bondId } = start();
+        const p1 = sendText(scope, '第一句');
+        await vi.advanceTimersByTimeAsync(BURST.graceMs / 2);
+        expect(reqs.length).toBe(0);
+        const p2 = sendText(scope, '第二句');
+        await vi.advanceTimersByTimeAsync(20_000);
+        const [r1, r2] = await Promise.all([p1, p2]);
+        expect(reqs.length).toBe(1);
+        expect(reqs[0].turns.at(-1)).toEqual({ role: 'user', content: '第一句\n第二句' });
+        expect(reqs[0].turns.filter((x) => x.role === 'user' && x.content.includes('第一句')).length).toBe(1);
+        expect(r1.reply?.texts).toEqual(['回 1']);
+        expect(r2.reply?.texts).toEqual(['回 1']);
+        expect(useAppStore.getState().bonds.find((b) => b.id === bondId)!.messages.slice(-3).map((m) => m.text)).toEqual(['第一句', '第二句', '回 1']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('她还在打字就接着等，发出来并进同一轮；一直不发，最多等到 maxMs 就先回第一条', async () => {
+      vi.useFakeTimers();
+      try {
+        const { scope, reqs } = start();
+        let composing = true;
+        const ui = { stillTyping: () => composing };
+        const p1 = sendText(scope, '今天好累', { ui });
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(reqs.length).toBe(0);
+        const p2 = sendText(scope, '主管又改需求', { ui });
+        composing = false;
+        await vi.advanceTimersByTimeAsync(20_000);
+        await Promise.all([p1, p2]);
+        expect(reqs.length).toBe(1);
+        expect(reqs[0].turns.at(-1)?.content).toBe('今天好累\n主管又改需求');
+
+        composing = true;
+        const p3 = sendText(scope, '你在吗', { ui });
+        await vi.advanceTimersByTimeAsync(BURST.maxMs - 500);
+        expect(reqs.length).toBe(1);
+        await vi.advanceTimersByTimeAsync(20_000);
+        await p3;
+        expect(reqs.length).toBe(2);
+        expect(reqs[1].turns.at(-1)?.content).toBe('你在吗');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('卡片后面紧跟一句话：并成一轮，卡片本身留在历史里', async () => {
+      vi.useFakeTimers();
+      try {
+        const { scope, reqs } = start();
+        const p1 = sendCard(scope, { kind: 'location', title: '街角咖啡馆' } as never, '(she shared a location)');
+        await vi.advanceTimersByTimeAsync(BURST.graceMs / 2);
+        const p2 = sendText(scope, '我到了');
+        await vi.advanceTimersByTimeAsync(20_000);
+        await Promise.all([p1, p2]);
+        expect(reqs.length).toBe(1);
+        const turns = reqs[0].turns;
+        expect(turns.at(-1)?.content.endsWith('(she shared a location)\n我到了')).toBe(true);
+        // 她那句「我到了」只出现一次（历史里的那条去掉了）
+        expect(turns.map((x) => x.content).join('\n').split('我到了').length - 1).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('暗面路由绕过模型：不调供应商，回温柔模式', async () => {

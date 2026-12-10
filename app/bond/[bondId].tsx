@@ -19,6 +19,7 @@ import { Card, Divider } from '@/components/card';
 import { CharAvatar } from '@/components/char-avatar';
 import { InviteSheet, RedPacketSheet, type ExtraSheet } from '@/components/chat-extras';
 import { ChatThread, type ReplyRef } from '@/components/chat-thread';
+import { isComposing } from '@/components/composing';
 import { PhoneSheet } from '@/components/his-phone';
 import { LevelUpMoment } from '@/components/level-up';
 import { LocationPicker } from '@/components/location-picker';
@@ -101,7 +102,7 @@ export default function BondScreen() {
   if (!character) return <Redirect href="/apps/messages" />;
 
   const scope = bondScope(bond.id);
-  const ui = { typing: setTyping };
+  const ui = { typing: setTyping, stillTyping: isComposing };
   const myBirthday = meForCharacter(character.id)?.birthday ?? bond.birthday;
   const lv = levelInfoFor(bond);
   const secretCount = characterSecrets(character).length;

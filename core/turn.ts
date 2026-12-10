@@ -27,7 +27,15 @@ export interface TurnUi {
   unread?: boolean;
   /** TA 的话边出字边给（D-232，实时通话拿去分句合成）：参数是到现在为止的原文，暗号还没剥；落气泡仍等整段 */
   partial?(soFar: string): void;
+  /** 她是不是还在打字（D-268，界面从输入框报）：在打就先不回，等她发出来并进同一轮 */
+  stillTyping?(): boolean;
 }
+
+/**
+ * 连发并一轮（D-268）：她开口后 TA 先等一小会儿再回（像人看一眼再打字），这期间她接着发的并进同一轮；
+ * 她还在打字就接着等，从第一条起最多等 maxMs。只在按自然节奏回的会话里（通话 / 后台 / X 回帖不等）。
+ */
+export const BURST = { graceMs: 600, pollMs: 250, maxMs: 8000 };
 
 /** 模型失败的轻提示停留时长（D-169：只说「没回上」，原因记在她那条消息上；识别 / 看图失败的提示同样时长） */
 export const TURN_ERROR_TOAST_MS = 2600;
@@ -153,14 +161,62 @@ export async function runTurn(scope: TurnScope, userText: string, ui: TurnUi = {
   }
   const pending: TurnJob[] = [];
   running.set(key, pending);
+  // 她连发的（D-268）：等的这一小会儿里接着发的并进这一轮
+  const burst: TurnJob[] = [];
+  let first: TurnResult = { reply: null };
   try {
-    const first = await runOne(scope, userText, ui, !!meta.her, msgIds, meta.exclude ? msgIds : [], meta.billing);
+    let text = userText;
+    let ids = msgIds;
+    let exclude = meta.exclude ? msgIds : [];
+    let lastUi = ui;
+    let waitedMs = 0;
+    if (meta.her && (ui.pace ?? 'natural') === 'natural') {
+      const t0 = Date.now();
+      await gatherBurst(pending, burst, ui);
+      waitedMs = Date.now() - t0;
+      if (burst.length) {
+        const burstIds = burst.flatMap((j) => j.msgIds);
+        text = [userText, ...burst.map((j) => j.userText)].join('\n');
+        ids = [...msgIds, ...burstIds];
+        // 并进来的几条都已在会话里：从历史里去掉免得重复；第一条是她的原话（不是卡片的舞台提示）时也去掉
+        exclude = [...(meta.exclude || isOwnWords(scope, meta.msgId, userText) ? msgIds : []), ...burstIds];
+        lastUi = burst[burst.length - 1].ui;
+      }
+    }
+    first = await runOne(scope, text, lastUi, !!meta.her, ids, exclude, meta.billing, waitedMs);
     await drainPending(scope, pending);
     return first;
   } finally {
+    for (const j of burst) j.resolve(first);
     running.delete(key);
     for (const j of pending) j.resolve({ reply: null });
   }
+}
+
+/** 等她把话发完：先等 graceMs；她又发了就并进来再等；她还在打字就接着等，最多 maxMs */
+async function gatherBurst(pending: TurnJob[], into: TurnJob[], ui: TurnUi): Promise<void> {
+  const t0 = Date.now();
+  let quietUntil = t0 + BURST.graceMs;
+  for (;;) {
+    const now = Date.now();
+    let got = false;
+    while (pending.length && pending[0].her && !pending[0].land) {
+      into.push(pending.shift()!);
+      got = true;
+    }
+    if (got) quietUntil = now + BURST.graceMs;
+    if (now - t0 >= BURST.maxMs) return;
+    const composing = (into[into.length - 1]?.ui ?? ui).stillTyping?.() ?? false;
+    if (now >= quietUntil && !composing) return;
+    await wait(composing ? BURST.pollMs : Math.min(BURST.pollMs, Math.max(1, quietUntil - now)));
+  }
+}
+
+/** 这一轮送进去的字是不是会话里那条消息自己的话（卡片送进去的是舞台提示，卡片本身留在历史里） */
+function isOwnWords(scope: TurnScope, msgId: string | undefined, userText: string): boolean {
+  if (!msgId) return false;
+  const m = modeOf(scope).context(scope, '')?.history.find((x) => x.id === msgId);
+  return !!m && (m.text === userText || messageContextText(m) === userText);
 }
 
 /** 把这轮期间攒下的排队项跑完：她连发的合成一轮、后台落消息的单独落、舞台提示单独一轮 */
@@ -188,7 +244,9 @@ async function runOne(
   her: boolean,
   msgIds: string[],
   excludeIds: string[],
-  billingOverride?: Billing
+  billingOverride?: Billing,
+  /** 回之前已经等掉的时间（D-268），和模型花掉的一样从第一条的打字延迟里扣 */
+  waitedMs = 0
 ): Promise<TurnResult> {
   const mode = modeOf(scope);
   const ctx = mode.context(scope, userText);
@@ -213,7 +271,7 @@ async function runOne(
 
   const info: TurnInfo = { scope, ctx, mode, reply, darkSide: !!reply.darkSide, ui, her, billing };
   // 模型已经花掉的时间从第一条的打字延迟里扣掉（D-200）：TA 不会「生成完了还在打字」
-  await settle(info, { pace, elapsedMs: Date.now() - startedAt });
+  await settle(info, { pace, elapsedMs: Date.now() - startedAt + waitedMs });
   return { reply };
 }
 

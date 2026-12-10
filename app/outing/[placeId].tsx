@@ -23,6 +23,7 @@ import { Card } from '@/components/card';
 import { CharAvatar } from '@/components/char-avatar';
 import { CharacterSheet } from '@/components/character-sheet';
 import { ChatThread, type Speakers } from '@/components/chat-thread';
+import { isComposing } from '@/components/composing';
 import { DevelopingPolaroid } from '@/components/developing';
 import { PixelArt } from '@/components/pixel-art';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -190,9 +191,9 @@ export default function OutingSceneScreen() {
 
   const scope = sessionScope(active);
   // 回合走底座管线（D-086）：XP / 陌生人好奇记账、现场描写不剥、旁白与纸条按说话人分条都在模式与钩子里
-  const onSend = (text: string) => void sendText(scope, text, { ui: { typing: setTyping }, to });
+  const onSend = (text: string) => void sendText(scope, text, { ui: { typing: setTyping, stillTyping: isComposing }, to });
   const onResend = (m: { id: string }) => void resendTurn(scope, m.id, { typing: setTyping });
-  const onSendNote = place.rule === 'quiet' || place.rule === 'cinema' ? (text: string) => void sendNote(text, { typing: setTyping }, to) : undefined;
+  const onSendNote = place.rule === 'quiet' || place.rule === 'cinema' ? (text: string) => void sendNote(text, { typing: setTyping, stillTyping: isComposing }, to) : undefined;
   const name = bond?.name ?? character.name;
   // 多人场的说话人：认识的写名字，不认识的写「陌生人」
   const speakers: Speakers = Object.fromEntries(
