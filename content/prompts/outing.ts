@@ -10,8 +10,9 @@ import { getLang, type Lang } from '@/lib/i18n';
 import { levelOf } from '@/lib/bond';
 import type { EngineContext } from '@/lib/types';
 
+import { brevityReason } from './brevity';
 import { CLOSE_VOICE_LEVEL } from './chat';
-import { voiceLines } from './shared';
+import { countUserTurns, NARRATOR_TOKEN, voiceLines } from './shared';
 
 /** 外出的第一行：此刻真的在同一个地方；赴约 / 偶遇带关系，陌生人不带 */
 export function outingIntroLine(ctx: EngineContext): string {
@@ -216,6 +217,29 @@ export function placeRuleLines(o: EngineContext['outing'], group = false): strin
     ];
   }
   return [];
+}
+
+/** 场面推一小步（D-270）：她在这一场说过这么多句之后，隔一句才可能给一次 */
+export const BEAT_AFTER = 3;
+
+/**
+ * 外出容易停在原地一问一答。她只回了很短的一句、没问什么（场面停住了）时给一次提示：让这里发生一件小事，或提议在这儿接着做点什么。
+ * 什么时候给由这里判（提示本身不带「除非……」——带条件时模型会把自己的权衡写进回复里，2026-12-10 实测）；
+ * 她在说事情（长句）、在问话、在做动作的时候不给。逐轮在变，是「这一轮」的段；一人场与多人场各一种说法。
+ */
+export function outingBeatLines(ctx: Pick<EngineContext, 'history' | 'userText'>, group = false): string[] {
+  const n = countUserTurns(ctx.history);
+  if (n < BEAT_AFTER || n % 2 !== 0) return [];
+  // 多人场里她点名对谁说的话带「(to 名字)」前缀：去掉再看长短
+  const said = ctx.userText.trim().replace(/^\(to [^)]*\)\s*/, '');
+  if (brevityReason({ userText: said, history: ctx.history }) !== 'short') return [];
+  return group
+    ? [
+        `[A beat] Her reply was a short one and the moment has stayed on the same spot for a while — let one small thing happen this turn: a ${NARRATOR_TOKEN}： line where something in this place changes, or one of them suggests the next small thing to do here. Just the one beat.`,
+      ]
+    : [
+        '[A beat] You two have stayed on the same spot for a while — let one small thing happen this turn: something around you changes (a sound, the light, the weather, the staff, other people), or you suggest the next small thing to do here. Just the one beat, written the way you write the rest.',
+      ];
 }
 
 /** 旁白与纸条的写法：一人场 */

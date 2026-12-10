@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import '@/features';
 
-import { buildChatSystemPrompt, messageContextText, placeRuleLines } from '@/content/prompts';
+import { BEAT_AFTER, buildChatSystemPrompt, buildChatSystemPromptParts, messageContextText, outingBeatLines, placeRuleLines, sceneQuietLines } from '@/content/prompts';
 import { PLACES, placeById } from '@/content/places';
 import { beats, speakerSegments, splitBeats } from '@/lib/engine';
 import { spokeAloud, toSceneMessage } from '@/lib/outing';
@@ -24,6 +24,15 @@ describe('按说话人分行', () => {
   it('旁白、纸条、名字各开一段；没记号的行接在上一段', () => {
     const out = speakerSegments('（推了推眼镜）嗯，来了。\n旁白：管理员抬头看了一眼。\n纸条：别出声\n沈之言（纸条）：写给你的\n接着写', ['沈之言']);
     expect(out).toEqual(['（推了推眼镜）嗯，来了。', '旁白：管理员抬头看了一眼。', '纸条：别出声', '沈之言（纸条）：写给你的 接着写']);
+  });
+
+  it('模型替她说的行不落屏（D-270）：她的昵称 / She / 你 开头的行连同后面没记号的行丢掉，暗号行留着', () => {
+    const raw = '沈之言：（抬头）来了？\n小满：嗯，刚到\n（坐下）\n周叙：（挪了挪椅子）\nShe: hi\n你：好\n[好奇 周叙 22]';
+    expect(speakerSegments(raw, ['沈之言', '周叙'], ['小满', 'She', '你'])).toEqual(['沈之言：（抬头）来了？', '周叙：（挪了挪椅子） [好奇 周叙 22]']);
+    // 在场的人恰好和她同名：按在场的人算
+    expect(speakerSegments('小满：你好', ['小满'], ['小满'])).toEqual(['小满：你好']);
+    // 不传她的名字 = 老样子
+    expect(speakerSegments('沈之言：来了？\n小满：嗯', ['沈之言'])).toEqual(['沈之言：来了？ 小满：嗯']);
   });
 
   it('一条气泡最多一个动作 + 一段话（D-256）', () => {
@@ -132,6 +141,50 @@ describe('桌面外出小组件挑哪个地点（D-262）', () => {
     expect(featuredPlace({ now: at, presence, plans: [later] })).toMatchObject({ kind: 'planned', characterId: 'b2', at: later.at });
     expect(featuredPlace({ now: at, presence, plans: [] })).toMatchObject({ kind: 'people', place: { id: 'cafe' }, n: 1 });
     expect(featuredPlace({ now: at, presence: {}, plans: [] })).toMatchObject({ kind: 'empty', place: { id: 'plaza' } });
+  });
+});
+
+describe('这一轮的提示（D-270）', () => {
+  const her = (text: string, i: number): ChatMessage => ({ id: `u${i}`, from: 'me', kind: 'text', text, at: i });
+  const line = (name: string, text: string, i: number): ChatMessage => ({ id: `h${i}`, from: 'him', kind: 'text', text, at: i, speaker: name, speakerName: name });
+
+  it('场面推一小步：她只回了很短的一句、没问什么时才给，隔一句一次；长句、问话、动作不给；一人场与多人场各一种说法', () => {
+    // history 含她这一句（她的话先落会话再让 TA 回）
+    const hist = (count: number) => Array.from({ length: count }, (_, i) => her(`第 ${i} 句`, i));
+    const even = BEAT_AFTER % 2 === 0 ? BEAT_AFTER : BEAT_AFTER + 1;
+    expect(outingBeatLines({ history: hist(even), userText: '嗯' })[0]).toContain('[A beat] You two have stayed');
+    expect(outingBeatLines({ history: hist(even), userText: '(to 沈之言) 好' }, true)[0]).toContain('旁白：');
+    expect(outingBeatLines({ history: hist(2), userText: '嗯' })).toEqual([]);
+    expect(outingBeatLines({ history: hist(even + 1), userText: '嗯' })).toEqual([]);
+    expect(outingBeatLines({ history: hist(even), userText: '你觉得呢？' })).toEqual([]);
+    expect(outingBeatLines({ history: hist(even), userText: '（点头）' })).toEqual([]);
+    expect(outingBeatLines({ history: hist(even), userText: '其实我有点怕交不上，编辑今天又催了' })).toEqual([]);
+  });
+
+  it('久没出声的那位：最近八条有名有姓的话里一句没有 TA 才提；她点名对谁说的这一轮不提', () => {
+    const cast = [
+      { characterId: 'a', name: '沈之言', identity: '', persona: '' },
+      { characterId: 'b', name: '周叙', identity: '', persona: '' },
+    ];
+    const talk = Array.from({ length: 8 }, (_, i) => line('沈之言', `话 ${i}`, i));
+    expect(sceneQuietLines({ cast, history: talk, userText: '这咖啡好苦' })[0]).toContain("[Someone's been quiet] 周叙");
+    expect(sceneQuietLines({ cast, history: talk, userText: '(to 沈之言) 这咖啡好苦' })).toEqual([]);
+    expect(sceneQuietLines({ cast, history: talk.slice(0, 7), userText: '这咖啡好苦' })).toEqual([]);
+    expect(sceneQuietLines({ cast, history: [...talk.slice(0, 7), line('周叙', '嗯', 9)], userText: '这咖啡好苦' })).toEqual([]);
+    expect(sceneQuietLines({ cast: cast.slice(0, 1), history: talk, userText: '这咖啡好苦' })).toEqual([]);
+  });
+
+  it('两条提示都在「这一轮」那块，不进系统 prompt', () => {
+    const cast = [
+      { characterId: seed.id, name: '沈之言', identity: seed.identity, persona: '温润的讲师。' },
+      { characterId: custom.id, name: custom.name, identity: custom.identity, persona: '嘴硬心软。' },
+    ];
+    const history = [...Array.from({ length: 8 }, (_, i) => line('沈之言', `话 ${i}`, i)), ...Array.from({ length: 4 }, (_, i) => her(`第 ${i} 句`, 20 + i))];
+    const ctx: EngineContext = { character: seed, mode: 'scene', me, cast, outing: { placeName: '街角咖啡馆', scene: '靠窗的位置。', kind: 'group' }, history, userText: '嗯' };
+    const parts = buildChatSystemPromptParts(ctx, NOW);
+    expect(parts.turn).toContain('[A beat]');
+    expect(parts.turn).toContain("[Someone's been quiet]");
+    expect(`${parts.stable}\n${parts.dynamic}`).not.toContain('[A beat]');
   });
 });
 

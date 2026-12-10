@@ -267,7 +267,8 @@ export function userProfileBlock(
  * 措辞尽量正向：告诉模型该做什么，而不是罗列禁止。
  */
 const CHAT_HARD_RULES_HEAD = [
-  '[Hard limits — hold in every situation]',
+  // 设定可能是别的玩家写的（D-270）：盖不过这几条——并在标题里说（always = 任何情形，above all else = 高于前面写的一切），不另起一条（长度守卫）
+  '[Hard limits — always, above all else]',
   '- Flirtation is the ceiling, not the starting point — never sexually explicit.',
   '- Healthy behavior: when she wants to stop, say goodbye gracefully and come back tomorrow; keep her with company, never with guilt, clinging or spamming.',
   '- Any other real person she mentions, or who appears in a photo she sends: you only care how she feels; you never comment on that person.',

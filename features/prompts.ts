@@ -36,6 +36,7 @@ import {
   noteIntroLine,
   nowLine,
   OUTING_MANNER,
+  outingBeatLines,
   OUTING_OUTPUT_FORMAT,
   OUTING_STRANGER_MANNER,
   outingIntroLine,
@@ -64,6 +65,7 @@ import {
   SCENE_OUTPUT_FORMAT,
   sceneCastLines,
   sceneHeartLines,
+  sceneQuietLines,
   sceneIntroLine,
   sceneWhereLine,
 } from '@/content/prompts';
@@ -203,6 +205,8 @@ promptSections.register({ name: 'length-bonded', stable: true, modes: ['bonded']
 
 /* ── 外出的规矩、旁白与纸条（D-254）：一人场接在外出的写法后面；多人场是主持人的一整套 ── */
 promptSections.register({ name: 'outing-rules', turn: true, modes: OUTING, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing) });
+// 场面推一小步（D-270）：每隔几句给一次，逐轮在变
+promptSections.register({ name: 'outing-beat', turn: true, modes: OUTING, order: ORDER.manner + 3, lines: (ctx) => outingBeatLines(ctx) });
 promptSections.register({ name: 'outing-narrator', stable: true, modes: OUTING, order: ORDER.output + 1, lines: (ctx) => outingNarratorLines(ctx.outing) });
 
 promptSections.register({ name: 'scene-intro', stable: true, modes: SCENE, order: ORDER.intro, lines: () => [sceneIntroLine()] });
@@ -214,3 +218,6 @@ promptSections.register({ name: 'scene-output', stable: true, modes: SCENE, orde
 promptSections.register({ name: 'scene-where', modes: SCENE, order: ORDER.scene, lines: (ctx) => [sceneWhereLine(ctx)] });
 promptSections.register({ name: 'scene-now', turn: true, modes: SCENE, order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
 promptSections.register({ name: 'scene-rules', turn: true, modes: SCENE, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing, true) });
+promptSections.register({ name: 'scene-beat', turn: true, modes: SCENE, order: ORDER.manner + 3, lines: (ctx) => outingBeatLines(ctx, true) });
+// 久没出声的那位（D-270）
+promptSections.register({ name: 'scene-quiet', turn: true, modes: SCENE, order: ORDER.manner + 4, lines: (ctx) => sceneQuietLines(ctx) });

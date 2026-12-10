@@ -117,8 +117,8 @@ export interface SystemPromptParts {
   turn: string;
 }
 
-/** 这一轮那块单独发出去时的第一行（引擎加，见 turnContextOf）：告诉模型这不是她说的话 */
-export const TURN_CONTEXT_HEAD = '(This turn only — not said by her.)';
+/** 这一轮那块单独发出去时的第一行（引擎加，见 turnContextOf）：告诉模型这是只给 TA 看的、别在回复里提起 */
+export const TURN_CONTEXT_HEAD = '(Notes for this turn — for you only, never mention them.)';
 
 /** 跟在历史后面发出去的那一块：没有这一轮的段就是空 */
 export function turnContextOf(p: Pick<SystemPromptParts, 'turn'>): string {

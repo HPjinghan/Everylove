@@ -56,5 +56,22 @@ export const SCENE_OUTPUT_FORMAT = [
   '- Keep it short: one to three lines in all, spoken and concrete.',
 ];
 
+/** 多人场里久没出声的那位（D-270）：最近这么多条有名有姓的话里一句没有 TA → 这一轮提一句 */
+const QUIET_WINDOW = 8;
+
+/**
+ * 这一轮的提示（逐轮在变，跟在历史后面）：主持人容易总让同一两个人接话——最近 QUIET_WINDOW 条里一句都没有的那位，
+ * 合适就让 TA 接这一轮（一个眼神、一个小动作也算）。她点名对谁说的这一轮不提。
+ */
+export function sceneQuietLines(ctx: Pick<EngineContext, 'cast' | 'history' | 'userText'>): string[] {
+  const cast = ctx.cast ?? [];
+  if (cast.length < 2 || /^\(to /.test(ctx.userText.trim())) return [];
+  const recent = ctx.history.filter((m) => m.from === 'him' && m.speakerName).slice(-QUIET_WINDOW);
+  if (recent.length < QUIET_WINDOW) return [];
+  const quiet = cast.find((m) => !recent.some((r) => r.speakerName === m.name));
+  if (!quiet) return [];
+  return [`[Someone's been quiet] ${quiet.name} hasn't said anything for a while — if it fits what she just said, let them be the one who reacts this turn; a look or a small action counts.`];
+}
+
 /** 多人场开场（舞台提示，不入会话）：先一行旁白交代此刻，再有一两个人注意到她 */
 export const SCENE_OPENER_USER = '(She just arrived. Open the scene: one 旁白： line about this place right now, then one or two of the people here notice her — each in their own way.)';

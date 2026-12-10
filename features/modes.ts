@@ -189,6 +189,8 @@ const outing: ConversationMode = {
   maxBubbles: 5,
   stripStage: false,
   speakerLines: true,
+  // TA 自己写（）动作：这一轮的上下文跟在历史后面时，十次里有三到九次把「你」写成「她」（2026-12-10 实测），并回系统 prompt 是十次零次
+  turnInSystem: true,
   context(scope, userText) {
     const s = useAppStore.getState();
     const session = s.outingSession;

@@ -226,6 +226,23 @@ describe('亲密会话', () => {
   });
 });
 
+describe('这一轮的上下文放哪（D-267）', () => {
+  it('聊天：不进系统 prompt，单独交给供应商；一人场外出（TA 自己写动作）：并在系统 prompt 末尾，不另给', async () => {
+    const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
+    await sendText({ mode: 'bonded', bondId }, '在吗', { ui: noPace });
+    expect(lastReq?.turnContext).toContain('[Now]');
+    expect(lastReq?.system).not.toContain('[Now]');
+
+    useAppStore.getState().startOuting('cafe', { cast: ['shen-zhiyan'], kind: 'date' });
+    nextReply = '（抬头）来了。';
+    await sendText({ mode: 'outing', characterId: 'shen-zhiyan' }, '（坐下）等很久了吗', { ui: noPace });
+    expect(lastReq?.system).toContain('[Now]');
+    expect(lastReq?.turnContext).toBeUndefined();
+    // 稳定段仍是缓存前缀
+    expect(lastReq?.system.startsWith(lastReq!.cachePrefix!)).toBe(true);
+  });
+});
+
 describe('X 回帖走管线（D-178）', () => {
   it('她的评论落评论线 + 记 comment XP → TA 回一句落评论线；模型看到整条线', async () => {
     const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });

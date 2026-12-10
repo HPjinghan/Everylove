@@ -416,11 +416,11 @@ export async function generateReply(
   const policy = modes.get(ctx.mode);
   const text = await completeChat(
     {
-      system: joinPromptParts(parts),
+      // 此刻几点、按她这句话捞出来的、这一轮的提示（D-267）：不进系统 prompt，跟在历史后面；模式声明 turnInSystem 的并回系统 prompt 末尾
+      system: policy?.turnInSystem ? [joinPromptParts(parts), parts.turn].filter(Boolean).join('\n') : joinPromptParts(parts),
       cachePrefix: parts.stable,
       turns: buildTurns(ctx.history, ctx.userText),
-      // 此刻几点、按她这句话捞出来的、这一轮的提示（D-267）：不进系统 prompt，跟在历史后面
-      ...(parts.turn ? { turnContext: turnContextOf(parts) } : {}),
+      ...(parts.turn && !policy?.turnInSystem ? { turnContext: turnContextOf(parts) } : {}),
       maxTokens: REPLY_MAX_TOKENS,
       kind: 'reply',
       // 后台写的（TA 主动 / 召回 / 心跳）走便宜那家（D-176）
@@ -438,7 +438,9 @@ export async function generateReply(
   if (policy?.speakerLines) {
     const marked = stripReplyMarkers({ texts: [text] });
     const names = [ctx.character.name, ...(ctx.cast ?? []).map((m) => m.name)];
-    const texts = splitBeats(speakerSegments(marked.texts.join('\n'), names), policy.maxBubbles, names, !ctx.cast?.length);
+    // 模型替她说的行不落屏（D-270）：她的昵称（她自己的、各位 TA 叫她的）与 She / 你 这些名头
+    const hers = [ctx.me?.nickname, ctx.bond?.nickname, ...(ctx.cast ?? []).map((m) => m.knows?.nickname), ...HER_HEADS].filter((n): n is string => !!n);
+    const texts = splitBeats(speakerSegments(marked.texts.join('\n'), names, hers), policy.maxBubbles, names, !ctx.cast?.length);
     return { ...marked, texts: policy.keepTrailingPeriod ? texts : stripTrailingPeriods(texts) };
   }
   const stripStage = policy?.stripStage ?? true;
@@ -461,21 +463,33 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** 模型替她写的行会用的名头（加上她的昵称）：这些行不落屏（D-270） */
+const HER_HEADS = ['She', 'Her', 'You', '她', '你'];
+
 /**
  * 按行首记号分段：「旁白：」「纸条：」「名字：」「名字（纸条）：」开一段，没记号的行接在上一段后面。
  * 段落保留规范化后的记号（「名字：……」），会话模式落屏时再拆出说话人。
+ * herNames（D-270）：以她的名字开头的行是模型替她说的话——连同后面没记号的行一起丢掉（[暗号] 行除外）。
  */
-export function speakerSegments(text: string, names: string[]): string[] {
+export function speakerSegments(text: string, names: string[], herNames: string[] = []): string[] {
   const who = [NARRATOR_TOKEN, NOTE_TOKEN, ...names.filter(Boolean).map(escapeRe)].join('|');
   const head = new RegExp(`^\\s*(?:\\*\\*)?(${who})(?:\\*\\*)?\\s*(?:[（(]\\s*${NOTE_TOKEN}\\s*[）)])?\\s*[：:]\\s*`);
+  const hers = herNames.filter((n) => n && !names.includes(n)).map(escapeRe);
+  const herHead = hers.length ? new RegExp(`^\\s*(?:\\*\\*)?(?:${hers.join('|')})(?:\\*\\*)?\\s*[：:]`, 'i') : null;
+  let skipping = false;
   const out: string[] = [];
   for (const raw of text.split(/\n+/)) {
     const line = raw.trim();
     if (!line) continue;
     const m = line.match(head);
     if (m) {
+      skipping = false;
       const note = /[（(]\s*纸条\s*[）)]/.test(m[0]) && m[1] !== NOTE_TOKEN;
       out.push(`${m[1]}${note ? `（${NOTE_TOKEN}）` : ''}：${line.slice(m[0].length).trim()}`);
+    } else if (herHead?.test(line)) {
+      skipping = true;
+    } else if (skipping && !line.startsWith('[')) {
+      continue;
     } else if (out.length) {
       out[out.length - 1] += ` ${line}`;
     } else {
