@@ -6,8 +6,8 @@
  * 记事本（note）只共用羁绊层的人设 / 台词样本 / 记忆 / 秘密，不带她的资料卡与聊天规则（D-098）。
  * 稳定段标 `stable: true`（D-175）：装配时稳定段按序在前、动态段在后，供应商拿稳定段作缓存前缀（tests/prompts.test.ts 快照锁定）。
  * 只在某些情况出现的段用 when（D-189：外出陌生人没有记忆 / 秘密 / 身边的人），不注册 -outing 影子段。
- * 逐轮在变的段标 `turn: true`（D-267：此刻几点、按她这句话捞出来的最近的日子、第几句、这里的规矩里的计数）——不进系统 prompt，跟在历史后面，
- * 系统 prompt 与历史才逐轮不变、连历史一起吃到缓存。不标的动态段要慢变（几轮到一天才变一次）。
+ * 逐轮在变的段标 `turn: true`（D-275：此刻几点、按她这句话捞出来的最近的日子、第几句、这里的规矩里的计数）——排在系统 prompt 最后。
+ * 不标的动态段要慢变（几轮到一天才变一次）。
  */
 
 import { scriptFor } from '@/content/characters';
@@ -125,7 +125,7 @@ promptSections.register({ name: 'voice-outing', stable: true, modes: OUTING, ord
 /* ── 时间与此刻 ── */
 promptSections.register({ name: 'now', turn: true, modes: [...BONDED_FAMILY, 'outing'], order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
 promptSections.register({ name: 'time-rules', stable: true, modes: BONDED_CHAT, order: ORDER.timeRules, lines: () => BONDED_TIME_RULES });
-promptSections.register({ name: 'birthday', modes: BONDED_CHAT, order: ORDER.birthday, lines: (ctx) => birthdayLine(ctx) });
+promptSections.register({ name: 'birthday', modes: BONDED_CHAT, order: ORDER.birthday, lines: (ctx, env) => birthdayLine(ctx, env.now) });
 promptSections.register({ name: 'outing-moment', modes: OUTING, order: ORDER.moment, lines: (ctx) => [outingMomentLine(ctx)] });
 
 /* ── 她是谁（初识只给资料卡；陌生人偶遇只给边界，D-035/D-040） ── */

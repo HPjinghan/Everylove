@@ -45,7 +45,7 @@ describe('buildTurns', () => {
     expect(turns[0]).toEqual({ role: 'user', content: `q${HISTORY_SLACK}` });
     expect(turns[turns.length - 1]).toEqual({ role: 'user', content: 'last' });
   });
-  it('裁过之后 HISTORY_SLACK 轮内起点不动：上一轮发出去的是这一轮的前缀；再满一档才往前挪（D-267）', () => {
+  it('裁过之后 HISTORY_SLACK 轮内起点不动：上一轮发出去的是这一轮的前缀；再满一档才往前挪（D-175）', () => {
     const base = HISTORY_ROUNDS + HISTORY_SLACK + 1;
     for (let n = base; n < base + HISTORY_SLACK - 2; n++) {
       const a = buildTurns(rounds(n), `q${n}`);

@@ -36,6 +36,8 @@ const MEMORY_CATCHUP_BONDS = 3;
 /** 一次整理最多几个操作、一条最长多少字 */
 const MEMORY_MAX_OPS = 10;
 const FACT_MAX_CHARS = 70;
+/** 一条事的检索词最长多少字 */
+const KEYS_MAX_CHARS = 60;
 
 /** 事实条目的归一化（去重比较用）：去空白、去末尾标点、小写 */
 const normFact = (f: string) => f.replace(/\s+/g, '').replace(/[。.!！?？]+$/, '').toLowerCase();
@@ -44,7 +46,7 @@ const isEvent = (f: string) => f.startsWith(EVENT_PREFIX);
 const PREFIX = /^\[[^\]\s]{1,4}\]/;
 
 /** 模型对记忆的一个操作：n 是给它看的那张表里的编号（从 1 起） */
-export type MemoryOp = { op: 'add'; text: string } | { op: 'replace'; n: number; text: string } | { op: 'expire'; n: number };
+export type MemoryOp = { op: 'add'; text: string; keys?: string } | { op: 'replace'; n: number; text: string; keys?: string } | { op: 'expire'; n: number };
 
 /** 解析整理结果：{"ops":[…], "summary"?: "…"}；不是合法 JSON 返回 null，认不出的操作丢掉 */
 export function parseMemoryOps(raw: string): { ops: MemoryOp[]; summary: string | null } | null {
@@ -53,11 +55,13 @@ export function parseMemoryOps(raw: string): { ops: MemoryOp[]; summary: string 
   const ops: MemoryOp[] = [];
   for (const o of Array.isArray(obj.ops) ? obj.ops : []) {
     if (!o || typeof o !== 'object') continue;
-    const { op, n, text } = o as { op?: unknown; n?: unknown; text?: unknown };
+    const { op, n, text, keys } = o as { op?: unknown; n?: unknown; text?: unknown; keys?: unknown };
     const body = typeof text === 'string' ? text.trim() : '';
     const num = typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : 0;
-    if (op === 'add' && body) ops.push({ op, text: body });
-    else if (op === 'replace' && num && body) ops.push({ op, n: num, text: body });
+    const k = typeof keys === 'string' ? keys.replace(/\s+/g, ' ').trim().slice(0, KEYS_MAX_CHARS) : '';
+    const more = k ? { keys: k } : {};
+    if (op === 'add' && body) ops.push({ op, text: body, ...more });
+    else if (op === 'replace' && num && body) ops.push({ op, n: num, text: body, ...more });
     else if (op === 'expire' && num) ops.push({ op, n: num });
     if (ops.length >= MEMORY_MAX_OPS) break;
   }
@@ -114,6 +118,28 @@ export function applyMemoryOps(current: string[], shown: string[], ops: MemoryOp
     put(tidyFact(op.text));
   }
   return capFacts(facts);
+}
+
+/**
+ * 操作里带的检索词落到「那条的原文」上（D-273）：只有事件簿的条目留检索词，条目没了（改写 / 过期 / 封顶挤掉）检索词跟着丢。
+ * facts = 这些操作落完之后的表。
+ */
+export function applyMemoryKeys(prev: Record<string, string> | undefined, facts: string[], shown: string[], ops: MemoryOp[]): Record<string, string> | undefined {
+  const next: Record<string, string> = { ...prev };
+  for (const op of ops) {
+    if (op.op === 'expire' || !op.keys) continue;
+    const old = op.op === 'replace' ? shown[op.n - 1] : undefined;
+    next[tidyFact(op.text, old?.match(PREFIX)?.[0])] = op.keys;
+  }
+  const live = new Set(facts.filter(isEvent));
+  const kept = Object.entries(next).filter(([fact]) => live.has(fact));
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+/** 一次整理落到记忆上：条目与检索词一起 */
+function withOps(latest: BondMemory, shown: string[], ops: MemoryOp[]): Pick<BondMemory, 'facts' | 'keys'> {
+  const facts = applyMemoryOps(latest.facts, shown, ops);
+  return { facts, keys: applyMemoryKeys(latest.keys, facts, shown, ops) };
 }
 
 export const EMPTY_MEMORY: BondMemory = {
@@ -190,7 +216,7 @@ export async function updateBondMemory(bondId: string, force = false): Promise<b
     // 写回以当下为准（期间外出 / 记事本并入可能写过）；没有操作、摘要也没变就只挪进度，记忆原样（prompt 不变）
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
     const next: BondMemory = {
-      facts: parsed.ops.length ? applyMemoryOps(latest.facts, memory.facts, parsed.ops) : latest.facts,
+      ...(parsed.ops.length ? withOps(latest, memory.facts, parsed.ops) : { facts: latest.facts, keys: latest.keys }),
       summary: aged.length && parsed.summary ? parsed.summary : latest.summary,
       summarizedUpTo: Math.max(memory.summarizedUpTo, winStart),
       factsUpTo: msgs.length,
@@ -265,7 +291,7 @@ export async function absorbOutingMemory(
     if (!parsed.ops.length) return false;
     // 写回以当下为准（期间常规整理可能写过）；现场消息不在窗口里，摘要不动
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
-    useAppStore.getState().setBondMemory(bondId, { ...latest, facts: applyMemoryOps(latest.facts, memory.facts, parsed.ops), updatedAt: Date.now() });
+    useAppStore.getState().setBondMemory(bondId, { ...latest, ...withOps(latest, memory.facts, parsed.ops), updatedAt: Date.now() });
     return true;
   } catch (e) {
     console.warn('[memory] 外出记忆并入失败，跳过：', e);
@@ -305,7 +331,7 @@ export async function absorbNotesMemory(
     const parsed = parseMemoryOps(raw);
     if (!parsed?.ops.length) return false;
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
-    useAppStore.getState().setBondMemory(bondId, { ...latest, facts: applyMemoryOps(latest.facts, memory.facts, parsed.ops), updatedAt: Date.now() });
+    useAppStore.getState().setBondMemory(bondId, { ...latest, ...withOps(latest, memory.facts, parsed.ops), updatedAt: Date.now() });
     return true;
   } catch (e) {
     console.warn('[memory] 记事本并入失败，跳过：', e);

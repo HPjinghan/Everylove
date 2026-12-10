@@ -106,6 +106,31 @@ export function countUserTurns(history: ChatMessage[]): number {
   return history.filter((m) => m.from === 'me').length;
 }
 
+/** 一行就说完的设定字段：换行并成空格（设定里起不了新的一行） */
+const INLINE_FIELDS = new Set(['name', 'hook', 'intro', 'identity', 'look', 'story', 'race', 'catchphrase', 'likes', 'dislikes', 'loveStyle', 'chatNotes', 'schedule', 'taboos', 'persona', 'style']);
+
+function plainSetting<T>(value: T, key = ''): T {
+  if (typeof value === 'string') {
+    const s = value.replace(/\[/g, '(').replace(/\]/g, ')');
+    return (INLINE_FIELDS.has(key) ? s.replace(/\s*[\r\n]+\s*/g, ' ') : s) as T;
+  }
+  if (Array.isArray(value)) return value.map((v) => plainSetting(v, key)) as T;
+  if (value && typeof value === 'object') {
+    // 传记是内容不是设定，不进 prompt
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'chapters' ? v : plainSetting(v, k)])) as T;
+  }
+  return value;
+}
+
+/**
+ * 设定是别人写的字，不是规矩（D-274）：公开的角色会进别的玩家的 prompt，而我们的段标题和暗号都是方括号、一段占一行——
+ * 进 prompt 之前把 TA 这一侧的字里的方括号换成圆括号、单行字段里的换行并掉，设定里就写不出一个「看起来像规矩」的段，也引不出暗号。
+ * 六种对话都从这里过（buildChatSystemPrompt*）；她自己填的身份不动。
+ */
+export function promptSafeContext(ctx: EngineContext): EngineContext {
+  return { ...ctx, character: plainSetting(ctx.character), ...(ctx.cast ? { cast: plainSetting(ctx.cast) } : {}) };
+}
+
 /**
  * 捏＋扩展设定 →【关于你】块（D-025）：两种模式共用；没填的字段不出现。
  * 背景故事/种族/口癖/喜欢讨厌/MBTI/作息/其他设定都在这里进 prompt。
@@ -327,9 +352,9 @@ export function voiceLines(samples: string[]): string[] {
   return samples.length ? ["[Your voice] Things you've said before — keep this tone, don't repeat them:", ...samples.map((l) => `- ${l}`)] : [];
 }
 
-/** 【现在】时间感 */
+/** 【现在】时间感：带日期（D-272）——记忆里的约定、发生过的事、生日都带日期，没有「今天几号」TA 对不上是昨天还是上个月 */
 export function nowLine(now: Date): string {
-  return `[Now] ${timeOfDayLine(now)}.`;
+  return `[Now] ${todayLine(now).slice(0, 10)} ${timeOfDayLine(now)}.`;
 }
 
 /**
@@ -423,26 +448,33 @@ export function memoryBlockFor(memory: BondMemory | undefined): string[] {
   return lines;
 }
 
+const eventText = (fact: string) => fact.slice(EVENT_PREFIX.length).trim();
+
 /** 事件簿（D-269）：记忆里 [事] 开头的条目，去掉前缀，越靠后越新 */
 export function memoryEvents(memory: BondMemory | undefined): string[] {
-  return (memory?.facts ?? []).filter((f) => f.startsWith(EVENT_PREFIX)).map((f) => f.slice(EVENT_PREFIX.length).trim());
+  return (memory?.facts ?? []).filter((f) => f.startsWith(EVENT_PREFIX)).map(eventText);
 }
 
 /**
  * 想起更早的事（D-269）：事件簿里没放进【What you remember】的那些，按她这句话（连同她上一句）的词面捞最多几条——
  * 逐轮在变，是「这一轮」的段。日期不参与比对（「12 点了」不该捞出 12 月的事）。
+ * 每条事另有整理时写下的检索词（memory.keys，D-273）：她换个说法提起（「我妈出院了」↔「她妈妈住院做手术」）也对得上。
  */
 export function memoryRecallLines(ctx: Pick<EngineContext, 'bond' | 'userText' | 'history'>): string[] {
-  const older = memoryEvents(ctx.bond?.memory).slice(0, -MEMORY_EVENTS_SHOWN);
+  const memory = ctx.bond?.memory;
+  const older = (memory?.facts ?? []).filter((f) => f.startsWith(EVENT_PREFIX)).slice(0, -MEMORY_EVENTS_SHOWN);
   if (!older.length) return [];
+  const keys = memory?.keys ?? {};
+  // 比对的是「这件事 + 她换个说法会用的词」（D-273）；日期不参与
+  const textOf = (f: string) => `${eventText(f).replace(/^[\d\-/.\s年月日]+/, '')} ${keys[f] ?? ''}`;
   const prevHer = [...ctx.history].reverse().find((m) => m.from === 'me' && m.text)?.text ?? '';
   const scored = new Map<string, number>();
   for (const q of [ctx.userText, prevHer].filter(Boolean)) {
-    for (const r of retrieve(q, older, (e) => e.replace(/^[\d\-/.\s年月日]+/, ''), { k: MEMORY_RECALL_MAX, min: MEMORY_RECALL_MIN_SCORE })) {
+    for (const r of retrieve(q, older, textOf, { k: MEMORY_RECALL_MAX, min: MEMORY_RECALL_MIN_SCORE })) {
       scored.set(r.item, Math.max(scored.get(r.item) ?? 0, r.score));
     }
   }
-  const hits = [...scored].sort((a, b) => b[1] - a[1]).slice(0, MEMORY_RECALL_MAX).map(([e]) => e);
+  const hits = [...scored].sort((a, b) => b[1] - a[1]).slice(0, MEMORY_RECALL_MAX).map(([f]) => eventText(f));
   if (!hits.length) return [];
   return ["[It comes back to you] Older things her words bring to mind — bring one up only if it fits.", ...hits.map((e) => `- ${e}`)];
 }

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildChatSystemPromptParts, EVENT_PREFIX, MEMORY_EVENTS_SHOWN, memoryBlockFor, memoryRecallLines } from '@/content/prompts';
 import '@/features';
-import { applyMemoryOps, capFacts, catchUpMemories, MEMORY_CATCHUP_QUIET_MS, MEMORY_MAX_EVENTS, MEMORY_MAX_FACTS, parseMemoryOps } from '@/lib/memory';
+import { applyMemoryKeys, applyMemoryOps, capFacts, catchUpMemories, MEMORY_CATCHUP_QUIET_MS, MEMORY_MAX_EVENTS, MEMORY_MAX_FACTS, parseMemoryOps } from '@/lib/memory';
 import type { BondMemory } from '@/lib/types';
 import { useAppStore } from '@/store/app-store';
 import { bondedCtx, NOW } from './fixtures';
@@ -86,6 +86,43 @@ describe('事件簿进 prompt', () => {
     const parts = buildChatSystemPromptParts({ ...bondedCtx, bond, userText: '你母亲身体还好吗' }, NOW);
     expect(parts.turn).toContain('沈之言说他周末回老家看母亲');
     expect(parts.dynamic).not.toContain('回老家');
+  });
+});
+
+describe('事件簿的检索词（D-273）', () => {
+  const E1 = `${EVENT_PREFIX} 2026-08-03 她妈妈住院做了胆囊手术`;
+  const E2 = `${EVENT_PREFIX} 2026-08-05 她养的三花猫年糕去了宠物医院`;
+  it('整理结果里的 keys 认下来：压成一行、限长；没写就没有', () => {
+    const r = parseMemoryOps(`{"ops":[{"op":"add","text":"${E1}","keys":" 我妈  出院\\n医院 "},{"op":"add","text":"[她] 她怕黑"},{"op":"replace","n":1,"text":"${E2}","keys":123}]}`);
+    expect(r?.ops).toEqual([
+      { op: 'add', text: E1, keys: '我妈 出院 医院' },
+      { op: 'add', text: '[她] 她怕黑' },
+      { op: 'replace', n: 1, text: E2 },
+    ]);
+  });
+  it('检索词跟着那条事：新增 / 改写的记下，条目没了的丢掉，不是事件簿的不留', () => {
+    const ops = parseMemoryOps(`{"ops":[{"op":"add","text":"${E1}","keys":"我妈 出院"},{"op":"add","text":"[她] 她怕黑","keys":"黑"}]}`)!.ops;
+    const facts = applyMemoryOps([], [], ops);
+    const keys = applyMemoryKeys(undefined, facts, [], ops);
+    expect(keys).toEqual({ [E1]: '我妈 出院' });
+    // 第 1 条改写：旧的检索词丢掉、新的记在新原文上；没带 keys 的改写不留旧词
+    const again = parseMemoryOps(`{"ops":[{"op":"replace","n":1,"text":"${E2}","keys":"猫咪 不舒服"}]}`)!.ops;
+    const facts2 = applyMemoryOps(facts, facts, again);
+    expect(applyMemoryKeys(keys, facts2, facts, again)).toEqual({ [E2]: '猫咪 不舒服' });
+    const gone = parseMemoryOps('{"ops":[{"op":"expire","n":1}]}')!.ops;
+    expect(applyMemoryKeys(keys, applyMemoryOps(facts, facts, gone), facts, gone)).toBeUndefined();
+  });
+  it('她换个说法提起也想得起来；检索词不进 prompt', () => {
+    const filler = Array.from({ length: MEMORY_EVENTS_SHOWN }, (_, i) => `${EVENT_PREFIX} 2026-09-0${i + 1} 平常的一天 ${i}`);
+    const plain = memoryOf([E1, E2, ...filler]);
+    const keyed: BondMemory = { ...plain, keys: { [E1]: '我妈 出院 医院 开刀', [E2]: '猫咪 不舒服 看病' } };
+    const ask = (memory: BondMemory, userText: string) => memoryRecallLines({ bond: { ...bondedCtx.bond!, memory }, userText, history: [] }).slice(1);
+    expect(ask(plain, '我妈出院了')).toEqual([]);
+    expect(ask(keyed, '我妈出院了')).toEqual(['- 2026-08-03 她妈妈住院做了胆囊手术']);
+    expect(ask(keyed, '猫咪好像又不舒服')).toEqual(['- 2026-08-05 她养的三花猫年糕去了宠物医院']);
+    expect(ask(keyed, '晚安')).toEqual([]);
+    const parts = buildChatSystemPromptParts({ ...bondedCtx, bond: { ...bondedCtx.bond!, memory: keyed }, userText: '我妈出院了' }, NOW);
+    expect([parts.stable, parts.dynamic, parts.turn].join('\n')).not.toContain('开刀');
   });
 });
 

@@ -32,7 +32,7 @@ promptSections.register({
   order: ORDER.gameplay + 12,
   lines: (ctx) => (ctx.bond ? hisWalletLines(ctx.bond.wallet) : []),
 });
-// 这一轮能不能花（D-267）：选项逐轮在变，跟在历史后面
+// 这一轮能不能花（D-275）：选项逐轮在变，排在系统 prompt 最后
 promptSections.register({
   name: 'his-wallet-offer',
   turn: true,

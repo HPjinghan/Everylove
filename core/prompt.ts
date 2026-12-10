@@ -87,8 +87,8 @@ export interface PromptSection {
    */
   stable?: boolean;
   /**
-   * 这一轮才有的段（D-267）：逐轮在变的东西（此刻几点、按她这句话捞出来的、这一轮的提示）——不进系统 prompt，
-   * 装配成单独一块跟在历史后面；系统 prompt 与历史逐轮不变，供应商的缓存才连历史一起命中。与 stable 互斥。
+   * 这一轮才有的段（D-275）：逐轮在变的东西（此刻几点、按她这句话捞出来的、这一轮的提示）——排在系统 prompt 最后，
+   * 前面两块逐轮不变。与 stable 互斥。
    */
   turn?: boolean;
 }
@@ -108,8 +108,10 @@ export function sectionsFor(mode: PromptMode): PromptSection[] {
 }
 
 /**
- * 装配出的三块（D-175 / D-267）：stable = 稳定段（缓存前缀），dynamic = 慢变的动态段（记忆 / 第几天 / 今天的日程，几轮到一天才变一次），
- * turn = 这一轮才有的（跟在历史后面，不进系统 prompt）。系统 prompt = stable + dynamic。
+ * 装配出的三块（D-175 / D-275）：stable = 稳定段（缓存前缀），dynamic = 慢变的动态段（记忆 / 第几天 / 今天的日程，几轮到一天才变一次），
+ * turn = 这一轮才有的（此刻几点、这一轮的提示、按她这句话捞出来的）。系统 prompt = 三块按这个顺序接起来——逐轮在变的排在最后，
+ * 前面的字逐轮不变。三块都在系统 prompt 里：「这一轮」拿出去跟在历史后面能让历史也吃到缓存，但她的问题要 TA 算一下
+ * （日子、还有几天）时，模型十次有六到十次把心里的推算写进回复（2026-12-10 线上实测），所以不拿出去。
  */
 export interface SystemPromptParts {
   stable: string;
@@ -117,15 +119,7 @@ export interface SystemPromptParts {
   turn: string;
 }
 
-/** 这一轮那块单独发出去时的第一行（引擎加，见 turnContextOf）：告诉模型这是只给 TA 看的、别在回复里提起 */
-export const TURN_CONTEXT_HEAD = '(Notes for this turn — for you only, never mention them.)';
-
-/** 跟在历史后面发出去的那一块：没有这一轮的段就是空 */
-export function turnContextOf(p: Pick<SystemPromptParts, 'turn'>): string {
-  return p.turn ? `${TURN_CONTEXT_HEAD}\n${p.turn}` : '';
-}
-
-/** 装配三块：稳定段按序在前、动态段按序在后、这一轮的单独一块，一行一个 '\n' */
+/** 装配三块：稳定段按序在前、动态段按序在后、这一轮的排最后，一行一个 '\n' */
 export function assembleSystemPromptParts(ctx: EngineContext, opts: { mode?: PromptMode; now?: Date } = {}): SystemPromptParts {
   const mode = opts.mode ?? ctx.mode;
   const env: PromptEnv = { mode, now: opts.now ?? new Date() };
@@ -140,16 +134,12 @@ export function assembleSystemPromptParts(ctx: EngineContext, opts: { mode?: Pro
   return { stable, dynamic, turn };
 }
 
-/**
- * 模型这一轮看到的全部指令（一整段文本）：系统 prompt + 这一轮那块。
- * 没有历史要缓存的单次任务（TA 写记事本）直接拿它作系统 prompt；测试的快照也锁这一整段。
- */
+/** 系统 prompt（一整段文本）：没有稳定段要缓存的单次任务（TA 写记事本）直接拿它；测试的快照也锁这一整段 */
 export function assembleSystemPrompt(ctx: EngineContext, opts: { mode?: PromptMode; now?: Date } = {}): string {
-  const p = assembleSystemPromptParts(ctx, opts);
-  return [joinPromptParts(p), p.turn].filter(Boolean).join('\n');
+  return joinPromptParts(assembleSystemPromptParts(ctx, opts));
 }
 
-/** 系统 prompt = 稳定段 + 慢变的动态段（这一轮那块不在里面） */
-export function joinPromptParts(p: Pick<SystemPromptParts, 'stable' | 'dynamic'>): string {
-  return [p.stable, p.dynamic].filter(Boolean).join('\n');
+/** 系统 prompt = 稳定段 + 慢变的动态段 + 这一轮 */
+export function joinPromptParts(p: SystemPromptParts): string {
+  return [p.stable, p.dynamic, p.turn].filter(Boolean).join('\n');
 }

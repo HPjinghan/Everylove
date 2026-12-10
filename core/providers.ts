@@ -19,8 +19,6 @@ export interface ChatRequest {
   /** system 的稳定前缀（D-175）：供应商拿它作 prompt 缓存断点；system 以它开头。不传 = 不缓存 */
   cachePrefix?: string;
   turns: ChatTurn[];
-  /** 这一轮才有的上下文（D-267）：跟在最后一条用户消息后面、缓存断点之外——系统 prompt 与历史不因它变 */
-  turnContext?: string;
   /** 想要的输出长度；推理模型的供应商会自行加思考余量 */
   maxTokens: number;
   /** reply = 角色回话（短）；task = 记忆提取 / 解析这类工具调用（长） */

@@ -42,11 +42,6 @@ export interface ConversationMode {
   realtime?: boolean;
   /** 按说话人分行（D-254 外出）：回复按「名字：」「旁白：」「纸条：」分段，每段一条，不再按句拆 */
   speakerLines?: boolean;
-  /**
-   * 这一轮的上下文并在系统 prompt 末尾，不跟在历史后面（D-267 的例外，历史不吃缓存）：
-   * 给 TA 自己写（）动作描写的模式用——那块不在系统 prompt 里时，模型容易跳成旁观者的口吻。
-   */
-  turnInSystem?: boolean;
 }
 
 export const modes = createRegistry<ConversationMode>('modes', (m) => m.id);

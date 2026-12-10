@@ -226,18 +226,18 @@ describe('亲密会话', () => {
   });
 });
 
-describe('这一轮的上下文放哪（D-267）', () => {
-  it('聊天：不进系统 prompt，单独交给供应商；一人场外出（TA 自己写动作）：并在系统 prompt 末尾，不另给', async () => {
+describe('这一轮的上下文放哪（D-275）', () => {
+  it('聊天与外出一样：都在系统 prompt 的最后，消息里只有历史和她的话', async () => {
     const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
     await sendText({ mode: 'bonded', bondId }, '在吗', { ui: noPace });
-    expect(lastReq?.turnContext).toContain('[Now]');
-    expect(lastReq?.system).not.toContain('[Now]');
+    expect(lastReq?.system).toContain('[Now]');
+    expect(lastReq?.turns.at(-1)).toEqual({ role: 'user', content: '在吗' });
+    expect(lastReq?.system.startsWith(lastReq!.cachePrefix!)).toBe(true);
 
     useAppStore.getState().startOuting('cafe', { cast: ['shen-zhiyan'], kind: 'date' });
     nextReply = '（抬头）来了。';
     await sendText({ mode: 'outing', characterId: 'shen-zhiyan' }, '（坐下）等很久了吗', { ui: noPace });
     expect(lastReq?.system).toContain('[Now]');
-    expect(lastReq?.turnContext).toBeUndefined();
     // 稳定段仍是缓存前缀
     expect(lastReq?.system.startsWith(lastReq!.cachePrefix!)).toBe(true);
   });
@@ -313,9 +313,8 @@ describe('初识试聊', () => {
     const texts = chat.messages.map((m) => m.text);
     expect(texts.some((t) => t.includes('好奇'))).toBe(false);
     expect(texts.indexOf('嗯，我在。')).toBeLessThan(texts.length - 1);
-    // 第几句话逐轮在变（D-267）：走这一轮的上下文，不进系统 prompt
-    expect(lastReq?.turnContext).toContain('[Right now] You two just matched on a dating app');
-    expect(lastReq?.system).not.toContain('[Right now]');
+    // 第几句话逐轮在变：排在系统 prompt 最后那块
+    expect(lastReq?.system).toContain('[Right now] You two just matched on a dating app');
     expect(lastReq?.system).toContain('[How curious this line made you]');
     expect(lastReq?.system).not.toContain('[What you remember]');
   });

@@ -39,6 +39,8 @@
 import { type SystemPromptParts, assembleSystemPrompt, assembleSystemPromptParts } from '@/core/prompt';
 import type { EngineContext } from '@/lib/types';
 
+import { promptSafeContext } from './shared';
+
 export * from './appointment';
 export * from './brevity';
 export * from './call';
@@ -72,10 +74,10 @@ export * from './warmth';
 
 /** 分发器：引擎只调这一个——由 core/prompt 按分段表装配（分段在 features/prompts.ts 与各玩法里注册，D-086） */
 export function buildChatSystemPrompt(ctx: EngineContext, now: Date = new Date()): string {
-  return assembleSystemPrompt(ctx, { now });
+  return assembleSystemPrompt(promptSafeContext(ctx), { now });
 }
 
 /** 两块（D-175）：稳定段作缓存前缀、动态段在后；引擎把两块都交给供应商 */
 export function buildChatSystemPromptParts(ctx: EngineContext, now: Date = new Date()): SystemPromptParts {
-  return assembleSystemPromptParts(ctx, { now });
+  return assembleSystemPromptParts(promptSafeContext(ctx), { now });
 }

@@ -36,7 +36,7 @@ export function hisWalletLines(w: HisWallet | undefined): string[] {
 
 /**
  * 这一轮可以花钱（D-130 概率 + 等级门 + 冷却，lib/extras.ts）：发红包 / 点外卖的暗号只在被给了选项的这一轮才写——
- * 逐轮在变，所以是「这一轮」的段（D-267），不进系统 prompt。
+ * 逐轮在变，所以是「这一轮」的段（D-275），排在系统 prompt 最后。
  */
 export function hisWalletOfferLines(c: Character, w: HisWallet | undefined, offers: { redpacket: boolean; delivery: boolean }): string[] {
   const balance = w?.balance ?? 0;

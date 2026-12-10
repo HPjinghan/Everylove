@@ -28,7 +28,7 @@ promptSections.register({
   order: ORDER.gameplay + 14,
   lines: (ctx) => (ctx.bond && imageKeyReady() ? hisPhotoLines() : []),
 });
-// 这一轮能不能主动拍一张（D-267）：选项逐轮在变，跟在历史后面
+// 这一轮能不能主动拍一张（D-275）：选项逐轮在变，排在系统 prompt 最后
 promptSections.register({
   name: 'his-photo-offer',
   turn: true,

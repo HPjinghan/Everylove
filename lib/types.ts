@@ -305,6 +305,8 @@ export interface BondMemory {
   /** messages 里已做过事实提取的条数（前缀长度） */
   factsUpTo: number;
   updatedAt: number;
+  /** 事件簿每条的检索词（D-273）：键 = facts 里那条的原文，值 = 她换个说法提起时会用的几个词；只用来捞，不进 prompt */
+  keys?: Record<string, string>;
 }
 
 /** 外出多人场里的一个人（D-254）：给主持人看的那份 */

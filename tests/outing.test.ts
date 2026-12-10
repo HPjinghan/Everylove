@@ -174,7 +174,7 @@ describe('这一轮的提示（D-270）', () => {
     expect(sceneQuietLines({ cast: cast.slice(0, 1), history: talk, userText: '这咖啡好苦' })).toEqual([]);
   });
 
-  it('两条提示都在「这一轮」那块，不进系统 prompt', () => {
+  it('两条提示都在「这一轮」那块（排在系统 prompt 最后），不在前面两块里', () => {
     const cast = [
       { characterId: seed.id, name: '沈之言', identity: seed.identity, persona: '温润的讲师。' },
       { characterId: custom.id, name: custom.name, identity: custom.identity, persona: '嘴硬心软。' },

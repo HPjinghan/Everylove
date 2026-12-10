@@ -27,7 +27,7 @@ export function hisPhotoLines(): string[] {
   ];
 }
 
-/** 这一轮可以主动拍一张（D-130 三道门过了才给；逐轮在变，是「这一轮」的段，D-267） */
+/** 这一轮可以主动拍一张（D-130 三道门过了才给；逐轮在变，是「这一轮」的段，D-275） */
 export function hisPhotoOfferLines(offeredProactive: boolean): string[] {
   return offeredProactive
     ? [
