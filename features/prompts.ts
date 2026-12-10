@@ -32,6 +32,7 @@ import {
   initiativeLine,
   loveStyleTalkLines,
   memoryBlockFor,
+  memoryRecallLines,
   noteIntroLine,
   nowLine,
   OUTING_MANNER,
@@ -143,6 +144,8 @@ promptSections.register({ name: 'square-situation', turn: true, modes: SQUARE, o
 
 /* ── 记忆与秘密（只在羁绊层，商业承重墙；陌生人偶遇没有） ── */
 promptSections.register({ name: 'memory', modes: [...BONDED_FAMILY, 'post', 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx) => memoryBlockFor(ctx.bond?.memory) });
+// 想起更早的事（D-269）：事件簿里按她这句话捞到的，逐轮在变
+promptSections.register({ name: 'memory-recall', turn: true, modes: [...BONDED_CHAT, 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx) => memoryRecallLines(ctx) });
 promptSections.register({
   name: 'secrets',
   stable: true,

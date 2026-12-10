@@ -6,6 +6,7 @@
 import { jobs } from '@/core/jobs';
 import { deliverDueHeartbeats } from '@/lib/heartbeat';
 import { deliverDueHisNotes } from '@/lib/his-notes';
+import { catchUpMemories } from '@/lib/memory';
 import { ensureCircle, refreshCircleChats } from '@/lib/circle';
 import { deliverDueHisSchedules, ensureHisSchedule } from '@/lib/his-schedule';
 import { deliverDueHerContactNames, ensureHerContactName } from '@/lib/his-phone';
@@ -91,3 +92,6 @@ jobs.register({ id: 'phone-notice', on: ['launch', 'foreground'], run: (now) => 
 
 /** 媒体目录清理（D-186）：语音缓存过期的、没人引用的照片 / 立绘，启动时清 */
 jobs.register({ id: 'media-gc', on: ['launch'], run: (now) => gcMedia(now) });
+
+/** 记忆补整理（D-269）：聊了几轮就走开、还没到整理点的，回来时整理掉；排最后，不挡 TA 主动找她这些到点要落的 */
+jobs.register({ id: 'memory-catchup', on: ['launch', 'foreground'], run: (now) => catchUpMemories(now) });

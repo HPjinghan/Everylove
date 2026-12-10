@@ -46,7 +46,7 @@ describe('记忆', () => {
         memory: bondBase.memory!,
         aged: chat.slice(0, 1),
         recent: chat.slice(1),
-        today: '2026-09-04 周五',
+        now: NOW,
       })
     ).toMatchSnapshot();
   });
@@ -60,7 +60,7 @@ describe('记忆', () => {
     });
     expect(context).toMatchSnapshot();
     expect(
-      buildMemoryExtractPrompt({ hisName: '沈之言', nickname: '小满', memory: bondBase.memory!, aged: [], recent: chat, today: '2026-09-04 周五', context })
+      buildMemoryExtractPrompt({ hisName: '沈之言', nickname: '小满', memory: bondBase.memory!, aged: [], recent: chat, now: NOW, context })
     ).toMatchSnapshot();
   });
   it('外出并入（偶遇 / 准时 / 早到）', () => {

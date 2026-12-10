@@ -8,6 +8,7 @@ import { cardContextText } from '@/core/cards';
 import { LEVEL_NAMES, levelInfoFor, levelOf, type LevelSubject } from '@/lib/bond';
 import { daysTogether } from '@/lib/format';
 import { getLang, type Lang } from '@/lib/i18n';
+import { retrieve } from '@/lib/retrieval';
 import type { Bond, BondMemory, Character, ChatMessage, EngineContext, UserProfile } from '@/lib/types';
 
 /**
@@ -389,15 +390,25 @@ export function stageLine(ctx: EngineContext, now: Date): string {
   return `- Day ${days} since you exchanged contacts.`;
 }
 
+/** 事件簿的前缀（D-269）：发生过的具体的事，以日期开头 */
+export const EVENT_PREFIX = '[事]';
+/** 事件簿里常驻 prompt 的最近几条；更早的按她的话捞 */
+export const MEMORY_EVENTS_SHOWN = 6;
+/** 一轮最多想起几条更早的事、相似度门槛（同 his-days：十来个字的一句话命中一个词就过） */
+export const MEMORY_RECALL_MAX = 3;
+export const MEMORY_RECALL_MIN_SCORE = 0.3;
+
 /** 记忆注入：按前缀分组显示（前缀由 §3 的提取规则产生；没有前缀的旧条目算「关于她」） */
 export function memoryBlockFor(memory: BondMemory | undefined): string[] {
   if (!memory) return [];
   const groups: Record<string, string[]> = { 她: [], 约定: [], 答应: [], 节点: [] };
   for (const raw of memory.facts) {
+    if (raw.startsWith(EVENT_PREFIX)) continue;
     const m = raw.match(/^\[(她|约定|答应|节点)\]\s*(.+)$/);
     if (m) groups[m[1]].push(m[2]);
     else groups.她.push(raw);
   }
+  const events = memoryEvents(memory);
   const lines: string[] = [];
   if (memory.facts.length) {
     lines.push("[What you remember] Long-term memory — one thing at a time, naturally, never listed, never shown off.");
@@ -405,7 +416,32 @@ export function memoryBlockFor(memory: BondMemory | undefined): string[] {
     if (groups.约定.length) lines.push(`- Plans you made: ${groups.约定.join('; ')}`);
     if (groups.答应.length) lines.push(`- Things you promised her: ${groups.答应.join('; ')}`);
     if (groups.节点.length) lines.push(`- Milestones: ${groups.节点.join('; ')}`);
+    if (events.length) lines.push(`- What happened lately: ${events.slice(-MEMORY_EVENTS_SHOWN).join('; ')}`);
   }
   if (memory.summary) lines.push(`[Earlier days] ${memory.summary}`);
   return lines;
+}
+
+/** 事件簿（D-269）：记忆里 [事] 开头的条目，去掉前缀，越靠后越新 */
+export function memoryEvents(memory: BondMemory | undefined): string[] {
+  return (memory?.facts ?? []).filter((f) => f.startsWith(EVENT_PREFIX)).map((f) => f.slice(EVENT_PREFIX.length).trim());
+}
+
+/**
+ * 想起更早的事（D-269）：事件簿里没放进【What you remember】的那些，按她这句话（连同她上一句）的词面捞最多几条——
+ * 逐轮在变，是「这一轮」的段。日期不参与比对（「12 点了」不该捞出 12 月的事）。
+ */
+export function memoryRecallLines(ctx: Pick<EngineContext, 'bond' | 'userText' | 'history'>): string[] {
+  const older = memoryEvents(ctx.bond?.memory).slice(0, -MEMORY_EVENTS_SHOWN);
+  if (!older.length) return [];
+  const prevHer = [...ctx.history].reverse().find((m) => m.from === 'me' && m.text)?.text ?? '';
+  const scored = new Map<string, number>();
+  for (const q of [ctx.userText, prevHer].filter(Boolean)) {
+    for (const r of retrieve(q, older, (e) => e.replace(/^[\d\-/.\s年月日]+/, ''), { k: MEMORY_RECALL_MAX, min: MEMORY_RECALL_MIN_SCORE })) {
+      scored.set(r.item, Math.max(scored.get(r.item) ?? 0, r.score));
+    }
+  }
+  const hits = [...scored].sort((a, b) => b[1] - a[1]).slice(0, MEMORY_RECALL_MAX).map(([e]) => e);
+  if (!hits.length) return [];
+  return ["[It comes back to you] Older things her words bring to mind — bring one up only if it fits.", ...hits.map((e) => `- ${e}`)];
 }

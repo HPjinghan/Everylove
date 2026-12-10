@@ -1,17 +1,20 @@
 /**
- * 羁绊记忆库（D-016）：mem0 式「提取 → 存储 → 注入」，全本地、无后端。
+ * 羁绊记忆库（D-016 / D-269）：mem0 式「提取 → 存储 → 注入」，全本地、无后端。
  *
- * 两层记忆：
- * 1. facts —— 关于她 / 关于你们的长期事实条目（名字、喜好、生活、重要事件、约定、共同经历），
- *    每隔几轮由模型从最近对话里提取并与旧条目合并（去重/更新/淘汰），上限 MEMORY_MAX_FACTS 条；
- * 2. summary —— 已滑出 20 轮上下文窗口的更早相处的滚动摘要，保证再久以前的事他也记得个大概。
+ * 三样东西：
+ * 1. 核心事实 —— 关于她 / 关于你们、长期有效的（[她] / [约定] / [答应] / [节点]），上限 MEMORY_MAX_FACTS 条，全部进 prompt；
+ * 2. 事件簿 —— 发生过的具体的事（[事]，以日期开头），上限 MEMORY_MAX_EVENTS 条：prompt 里只放最近几条，更早的按她这句话捞（content/prompts/shared.ts）；
+ * 3. summary —— 已滑出上下文窗口的更早相处的滚动摘要。
+ * 1、2 存在同一个 facts 数组里（靠前缀分），越靠后越新。
+ *
+ * 整理 = 模型读新对话，对现有条目出「增 / 改 / 删」操作（不重写全表：没有新东西就什么都不动，漏写不会丢旧的，输出也短）。
  *
  * 只在羁绊层（付费）存在：广场层的搭话「几天后过期、他忘记你」是商业承重墙，故意不带记忆。
  * 提取失败/没 key 一律静默放弃，绝不影响聊天本身。正式版服务端代理落地后可整体替换为 mem0 等自托管服务，
  * 对外接口不变（updateBondMemory / bond.memory）。
  */
 
-import { buildMemoryExtractPrompt, memoryExtractSystem, NOTES_MEMORY_CONTEXT, outingMemoryContext } from '@/content/prompts';
+import { buildMemoryExtractPrompt, EVENT_PREFIX, memoryExtractSystem, NOTES_MEMORY_CONTEXT, outingMemoryContext } from '@/content/prompts';
 import { withoutDark } from '@/lib/dark-side';
 import { completeText, HISTORY_ROUNDS } from '@/lib/engine';
 import type { BondMemory, ChatMessage } from '@/lib/types';
@@ -19,30 +22,98 @@ import { findCharacter, useAppStore } from '@/store/app-store';
 import { createInflight } from '@/lib/inflight';
 import { parseJsonObject } from '@/lib/json';
 
-/** 事实条目上限（注入 prompt 的成本可控） */
+/** 核心事实上限（全部进 prompt，成本可控） */
 export const MEMORY_MAX_FACTS = 30;
-/** 每隔多少个用户轮次做一次记忆提取（后台、不阻塞聊天） */
-export const MEMORY_EVERY_TURNS = 3;
+/** 事件簿上限（[事]）：只有最近几条和按她的话捞到的进 prompt */
+export const MEMORY_MAX_EVENTS = 60;
+/** 每隔多少个用户轮次整理一次（后台、不阻塞聊天）；她走开之后由回前台的补整理接住（catchUpMemories） */
+export const MEMORY_EVERY_TURNS = 6;
+/** 补整理：攒了这么多轮没整理、且会话静了这么久 */
+export const MEMORY_CATCHUP_TURNS = 2;
+export const MEMORY_CATCHUP_QUIET_MS = 10 * 60_000;
+/** 一次补整理最多几段羁绊 */
+const MEMORY_CATCHUP_BONDS = 3;
+/** 一次整理最多几个操作、一条最长多少字 */
+const MEMORY_MAX_OPS = 10;
+const FACT_MAX_CHARS = 70;
 
 /** 事实条目的归一化（去重比较用）：去空白、去末尾标点、小写 */
 const normFact = (f: string) => f.replace(/\s+/g, '').replace(/[。.!！?？]+$/, '').toLowerCase();
 
+const isEvent = (f: string) => f.startsWith(EVENT_PREFIX);
+const PREFIX = /^\[[^\]\s]{1,4}\]/;
+
+/** 模型对记忆的一个操作：n 是给它看的那张表里的编号（从 1 起） */
+export type MemoryOp = { op: 'add'; text: string } | { op: 'replace'; n: number; text: string } | { op: 'expire'; n: number };
+
+/** 解析整理结果：{"ops":[…], "summary"?: "…"}；不是合法 JSON 返回 null，认不出的操作丢掉 */
+export function parseMemoryOps(raw: string): { ops: MemoryOp[]; summary: string | null } | null {
+  const obj = parseJsonObject<{ ops?: unknown; summary?: unknown }>(raw);
+  if (!obj) return null;
+  const ops: MemoryOp[] = [];
+  for (const o of Array.isArray(obj.ops) ? obj.ops : []) {
+    if (!o || typeof o !== 'object') continue;
+    const { op, n, text } = o as { op?: unknown; n?: unknown; text?: unknown };
+    const body = typeof text === 'string' ? text.trim() : '';
+    const num = typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : 0;
+    if (op === 'add' && body) ops.push({ op, text: body });
+    else if (op === 'replace' && num && body) ops.push({ op, n: num, text: body });
+    else if (op === 'expire' && num) ops.push({ op, n: num });
+    if (ops.length >= MEMORY_MAX_OPS) break;
+  }
+  return { ops, summary: typeof obj.summary === 'string' ? obj.summary.trim() : null };
+}
+
+/** 一条事实收拾干净：去掉编号、补前缀（改的那条没写前缀就沿用旧的）、截长 */
+function tidyFact(text: string, fallbackPrefix = '[她]'): string {
+  const t = text.replace(/^\d+[.、]\s*/, '').trim();
+  const withPrefix = PREFIX.test(t) ? t : `${fallbackPrefix} ${t}`;
+  return withPrefix.length > FACT_MAX_CHARS ? `${withPrefix.slice(0, FACT_MAX_CHARS - 1)}…` : withPrefix;
+}
+
+/** 两类各自封顶：事件簿丢最早的；核心事实先丢最早的 [她]，约定 / 答应 / 节点留到最后 */
+export function capFacts(facts: string[]): string[] {
+  let out = facts;
+  let over = out.filter(isEvent).length - MEMORY_MAX_EVENTS;
+  if (over > 0) out = out.filter((f) => !(isEvent(f) && over-- > 0));
+  over = out.filter((f) => !isEvent(f)).length - MEMORY_MAX_FACTS;
+  if (over > 0) {
+    out = out.filter((f) => !(f.startsWith('[她]') && over-- > 0));
+    if (over > 0) out = out.filter((f) => !(!isEvent(f) && over-- > 0));
+  }
+  return out;
+}
+
 /**
- * 合并事实（D-191）：模型返回的是「更新后的全表」，以它为主（顺序也按它）、全表去重；
- * 它这次比旧表少了一半以上（多半只写了新增、漏了旧的）才把旧表没提到的补回来——平时不补，模型有意删掉的过时条目才删得掉。封顶 MEMORY_MAX_FACTS。
+ * 把操作落到记忆上（D-269）。shown = 给模型看的那张表（编号按它），current = 这一刻真正的表——
+ * 两者可能不同（整理的这几秒里外出 / 记事本并入写过），所以按「那条的原文」去 current 里找，找不到的改当成新增、删当成没事。
+ * 新增 / 改写的放到最后（越靠后越新）；去重；两类各自封顶。
  */
-export function mergeFacts(old: string[], next: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  const push = (f: string) => {
-    const k = normFact(f);
-    if (!k || seen.has(k)) return;
-    seen.add(k);
-    out.push(f.trim());
+export function applyMemoryOps(current: string[], shown: string[], ops: MemoryOp[]): string[] {
+  let facts = [...current];
+  const drop = (text: string) => {
+    facts = facts.filter((f) => f !== text);
   };
-  next.forEach(push);
-  if (old.length >= 6 && next.length < old.length / 2) old.forEach(push);
-  return out.slice(0, MEMORY_MAX_FACTS);
+  const put = (text: string) => {
+    const k = normFact(text);
+    if (!k) return;
+    facts = facts.filter((f) => normFact(f) !== k);
+    facts.push(text);
+  };
+  for (const op of ops) {
+    const old = op.op === 'add' ? undefined : shown[op.n - 1];
+    if (op.op === 'expire') {
+      if (old) drop(old);
+      continue;
+    }
+    if (op.op === 'replace' && old) {
+      drop(old);
+      put(tidyFact(op.text, old.match(PREFIX)?.[0]));
+      continue;
+    }
+    put(tidyFact(op.text));
+  }
+  return capFacts(facts);
 }
 
 export const EMPTY_MEMORY: BondMemory = {
@@ -71,24 +142,6 @@ function userTurnsBetween(msgs: ChatMessage[], from: number, to: number): number
   let n = 0;
   for (let i = from; i < to && i < msgs.length; i++) if (msgs[i].from === 'me') n++;
   return n;
-}
-
-export function parseMemoryJSON(raw: string): { facts: string[]; summary: string } | null {
-  const obj = parseJsonObject<{ facts?: unknown; summary?: unknown }>(raw);
-  if (!obj) return null;
-  try {
-    const facts = Array.isArray(obj.facts)
-      ? obj.facts
-          .filter((f): f is string => typeof f === 'string')
-          .map((f) => f.trim())
-          .filter(Boolean)
-          .slice(0, MEMORY_MAX_FACTS)
-      : [];
-    const summary = typeof obj.summary === 'string' ? obj.summary.trim() : '';
-    return { facts, summary };
-  } catch {
-    return null;
-  }
 }
 
 /** 是否到了该提取的时候（新的用户轮次 ≥ MEMORY_EVERY_TURNS） */
@@ -129,16 +182,16 @@ export async function updateBondMemory(bondId: string, force = false): Promise<b
   return inflight.run(bondId, async () => {
   try {
     const raw = await completeText(memoryExtractSystem(), userPrompt);
-    const parsed = parseMemoryJSON(raw);
+    const parsed = parseMemoryOps(raw);
     if (!parsed) {
-      console.warn('[memory] 提取结果不是合法 JSON，跳过：', raw.slice(0, 120));
+      console.warn('[memory] 整理结果不是合法 JSON，跳过：', raw.slice(0, 120));
       return false;
     }
-    // 写回以当下为准（期间外出 / 记事本并入可能写过）
+    // 写回以当下为准（期间外出 / 记事本并入可能写过）；没有操作、摘要也没变就只挪进度，记忆原样（prompt 不变）
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
     const next: BondMemory = {
-      facts: mergeFacts(latest.facts, parsed.facts),
-      summary: aged.length ? parsed.summary : memory.summary || parsed.summary,
+      facts: parsed.ops.length ? applyMemoryOps(latest.facts, memory.facts, parsed.ops) : latest.facts,
+      summary: aged.length && parsed.summary ? parsed.summary : latest.summary,
       summarizedUpTo: Math.max(memory.summarizedUpTo, winStart),
       factsUpTo: msgs.length,
       updatedAt: Date.now(),
@@ -146,15 +199,33 @@ export async function updateBondMemory(bondId: string, force = false): Promise<b
     useAppStore.getState().setBondMemory(bondId, next);
     return true;
   } catch (e) {
-    console.warn('[memory] 记忆提取失败，跳过：', e);
+    console.warn('[memory] 记忆整理失败，跳过：', e);
     return false;
   }
   }, false);
 }
 
 /**
+ * 补整理（D-269）：启动 / 回前台时，把「聊了几轮就走开、还没到整理点」的羁绊整理掉——
+ * 攒了 MEMORY_CATCHUP_TURNS 轮以上、且会话静了 MEMORY_CATCHUP_QUIET_MS 才动；一次最多几段，其余下次。
+ */
+export async function catchUpMemories(now = Date.now()): Promise<number> {
+  const due = useAppStore
+    .getState()
+    .bonds.filter((b) => {
+      const last = b.messages[b.messages.length - 1];
+      if (!last || now - last.at < MEMORY_CATCHUP_QUIET_MS) return false;
+      return userTurnsBetween(b.messages, (b.memory ?? EMPTY_MEMORY).factsUpTo, b.messages.length) >= MEMORY_CATCHUP_TURNS;
+    })
+    .slice(0, MEMORY_CATCHUP_BONDS);
+  let done = 0;
+  for (const b of due) if (await updateBondMemory(b.id, true)) done++;
+  return done;
+}
+
+/**
  * 外出结束时（D-079）：把这次赴约 / 偶遇的现场对话并进记忆——TA 记得你们一起去过哪、说过什么，赴约记准时还是迟到。
- * 现场消息不在 bond.messages 里，所以不动 factsUpTo / summarizedUpTo；只换 facts 与 summary。
+ * 现场消息不在 bond.messages 里，所以不动 factsUpTo / summarizedUpTo，摘要也不动；只落操作。
  */
 export async function absorbOutingMemory(
   bondId: string,
@@ -186,19 +257,15 @@ export async function absorbOutingMemory(
   return inflight.run(key, async () => {
   try {
     const raw = await completeText(memoryExtractSystem(), userPrompt);
-    const parsed = parseMemoryJSON(raw);
+    const parsed = parseMemoryOps(raw);
     if (!parsed) {
       console.warn('[memory] 外出记忆结果不是合法 JSON，跳过：', raw.slice(0, 120));
       return false;
     }
-    // 写回以当下为准（期间常规提取可能写过），只替换 facts / summary
+    if (!parsed.ops.length) return false;
+    // 写回以当下为准（期间常规整理可能写过）；现场消息不在窗口里，摘要不动
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
-    useAppStore.getState().setBondMemory(bondId, {
-      ...latest,
-      facts: mergeFacts(latest.facts, parsed.facts),
-      summary: parsed.summary || latest.summary,
-      updatedAt: Date.now(),
-    });
+    useAppStore.getState().setBondMemory(bondId, { ...latest, facts: applyMemoryOps(latest.facts, memory.facts, parsed.ops), updatedAt: Date.now() });
     return true;
   } catch (e) {
     console.warn('[memory] 外出记忆并入失败，跳过：', e);
@@ -235,10 +302,10 @@ export async function absorbNotesMemory(
   return inflight.run(key, async () => {
   try {
     const raw = await completeText(memoryExtractSystem(), userPrompt);
-    const parsed = parseMemoryJSON(raw);
-    if (!parsed) return false;
+    const parsed = parseMemoryOps(raw);
+    if (!parsed?.ops.length) return false;
     const latest = useAppStore.getState().bonds.find((b) => b.id === bondId)?.memory ?? memory;
-    useAppStore.getState().setBondMemory(bondId, { ...latest, facts: mergeFacts(latest.facts, parsed.facts), updatedAt: Date.now() });
+    useAppStore.getState().setBondMemory(bondId, { ...latest, facts: applyMemoryOps(latest.facts, memory.facts, parsed.ops), updatedAt: Date.now() });
     return true;
   } catch (e) {
     console.warn('[memory] 记事本并入失败，跳过：', e);
@@ -247,11 +314,11 @@ export async function absorbNotesMemory(
   }, false);
 }
 
-/** 直接写一条事实（不经模型；D-079 爽约这类系统确知的事）：放最前、去重、封顶 */
+/** 直接写一条事实（不经模型；D-079 爽约这类系统确知的事）：去重、封顶 */
 export function addMemoryFact(bondId: string, fact: string): void {
   const bond = useAppStore.getState().bonds.find((b) => b.id === bondId);
   if (!bond) return;
   const memory = bond.memory ?? EMPTY_MEMORY;
-  const facts = [fact, ...memory.facts.filter((f) => f !== fact)].slice(0, MEMORY_MAX_FACTS);
+  const facts = capFacts([...memory.facts.filter((f) => f !== fact), fact]);
   useAppStore.getState().setBondMemory(bondId, { ...memory, facts, updatedAt: Date.now() });
 }
