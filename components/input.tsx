@@ -1,7 +1,7 @@
 /**
- * 表单 primitive（D-100 纸面）：
- * - Field：字段标签 14/600 + 说明 11 muted，包住控件
- * - Input：白底 r6 内距 11×14、15 ink、无描边；占位符 muted。多行时顶部对齐。
+ * 表单 primitive（D-265 白桃乌龙）：
+ * - Field：字段标签 15/600 + 说明 12 muted，包住控件
+ * - Input：浅灰块、圆角 14、内距 14×16、17 墨字、无描边；占位符 muted。多行时顶部对齐。
  */
 
 import type { ReactNode } from 'react';
@@ -48,15 +48,15 @@ export function Input({ style, multiline, ...props }: TextInputProps) {
 
 const styles = themed(() =>
   StyleSheet.create({
-    field: { marginTop: 20 },
+    field: { marginTop: 24 },
     label: { fontSize: Type.scale.sub.size, fontWeight: '600', color: Romance.ink },
-    hint: { fontSize: Type.scale.timestamp.size, color: Romance.sub, marginTop: 2 },
-    control: { marginTop: 8 },
+    hint: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 3 },
+    control: { marginTop: 10 },
     input: {
       backgroundColor: Romance.card,
-      borderRadius: Shape.radius,
-      paddingVertical: 11,
-      paddingHorizontal: 14,
+      borderRadius: Shape.radiusInput,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
       fontSize: Type.scale.body.size,
       color: Romance.ink,
     },

@@ -76,10 +76,10 @@ const styles = themed(() =>
     film: { backgroundColor: Romance.ink, borderRadius: Shape.radiusInner },
     filmInFrame: { borderRadius: Shape.radiusInner },
     frame: {
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       borderWidth: Shape.stroke,
       borderColor: Romance.stroke,
-      borderRadius: Shape.radius,
+      borderRadius: Shape.radiusPaper,
       paddingTop: 6,
       paddingHorizontal: 6,
       paddingBottom: 16,

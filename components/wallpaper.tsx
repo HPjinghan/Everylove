@@ -1,7 +1,7 @@
 /**
  * 壁纸（D-258）：壁纸是壁纸、主题是主题。
- * - ThemePaper：主题自带的那块纸——主题色的浅底 + 同一族颜色的菱格暗纹。没选照片时桌面铺它；
- *   配对成功与缔结仪式（手机本身在庆祝）也铺它。
+ * - ThemePaper：主题自带的那块壁纸（D-265）——主题色很浅的底 + 同一族深一档的两道环。没选照片时桌面铺它；
+ *   缔结仪式与醒来仪式（手机本身在庆祝）也铺它。
  * - Wallpaper：桌面的底——选了照片就铺照片（满屏裁切 + 一层很淡的墨色，压在上面的白字读得清），
  *   文件没了（换机、被清理）就回到主题自带的纸。照片可以是手机里选的、App 里的拍立得与 TA 发来的照片，或某位 TA 的立绘。
  */
@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View, type ImageSourcePropType } from 'react-native';
 
-import { DiamondBackground } from '@/components/paper-bg';
+import { RingBackground } from '@/components/paper-bg';
 import { Romance, THEMES, withAlpha, type ThemeId } from '@/constants/theme';
 import { portraitSource } from '@/lib/imagegen';
 import type { WallpaperPick } from '@/lib/types';
@@ -24,7 +24,7 @@ export function ThemePaper({ theme }: { theme?: ThemeId }) {
   const paper = THEMES[theme ?? current].paper;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: paper.bg }]}>
-      <DiamondBackground color={paper.pattern} />
+      <RingBackground color={paper.pattern} />
     </View>
   );
 }

@@ -31,20 +31,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScreen } from '@/components/app-screen';
 import { Button } from '@/components/button';
-import { Card, Divider } from '@/components/card';
+import { BottomSheet } from '@/components/action-sheet';
+import { Card } from '@/components/card';
 import { CharAvatar } from '@/components/char-avatar';
 import { Chip, Segmented } from '@/components/chip';
-import { BlankPolaroid } from '@/components/polaroid';
+import { BlankPolaroid, Polaroid } from '@/components/polaroid';
 import { MingCute } from '@/components/mingcute';
 import { ThemePaper } from '@/components/wallpaper';
 import { CHARACTERS, seedCharactersFor } from '@/content/characters';
 import { appTint } from '@/constants/apps';
 import { Elevation, Shape, Space, Type } from '@/constants/design';
-import { BASE_PALETTE, Fonts, Romance, themed, withAlpha } from '@/constants/theme';
+import { BASE_PALETTE, Fonts, Romance, serifFont, themed } from '@/constants/theme';
 import { heatLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { portraitSource } from '@/lib/imagegen';
-import { t } from '@/lib/i18n';
+import { getLang, t } from '@/lib/i18n';
 import { refreshSharedPool } from '@/lib/pool';
 import { hasFreshSupply, rankDeck } from '@/lib/recommend';
 import type { Character, LovePref } from '@/lib/types';
@@ -58,6 +59,8 @@ const CARD_W = Math.min(Space.matchCardWidth, SCREEN_W - Space.screen * 2);
 /** 无立绘时托首字的 paper 圆：直径 236（设计稿半径 118）；瀑布流小卡缩到 112 */
 const INITIAL_CIRCLE = 236;
 const INITIAL_CIRCLE_COMPACT = 112;
+/** 配对成功那张拍立得的宽 */
+const MATCH_POLAROID_W = Math.min(250, SCREEN_W - 120);
 /** 滑卡手势：横向位移超过这个值才接管手势 */
 const SWIPE_START_PX = 8;
 /** 松手时横向位移超过这个值 = 飞出，否则弹回 */
@@ -101,7 +104,6 @@ function DeckCard({ c, compact, position }: { c: Character; compact?: boolean; p
         )}
         {position ? <Text style={styles.deckPosition}>{position}</Text> : null}
       </View>
-      <Divider />
       <View style={[styles.deckInfo, compact && styles.deckInfoCompact]}>
         {compact ? (
           <>
@@ -138,9 +140,39 @@ function DeckCard({ c, compact, position }: { c: Character; compact?: boolean; p
   );
 }
 
+/** 配对成功：衬线标题 → 拍立得 → 底部「去打招呼」（主题色：关系往前走的那一步） */
+function MatchOverlay({ match, onHi, onClose }: { match: Character; onHi: () => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const stored = useAppStore((s) => s.portraits[match.id]);
+  const portrait = portraitSource(match.id, stored);
+  return (
+    <View style={styles.matchOverlay}>
+      {/* 壁纸铺在不带 padding 的外层，留白放内层——带 padding 的容器里 100% 宽的 SVG 铺不满 */}
+      <ThemePaper />
+      <View style={[styles.matchInner, { paddingTop: insets.top + 56, paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+        <Text style={styles.matchBig}>{t('配对成功')}</Text>
+        <Text style={styles.matchSub}>{t('TA 也心动了')}</Text>
+        <View style={styles.matchPhoto}>
+          {portrait ? (
+            <Polaroid source={portrait} title={match.name} width={MATCH_POLAROID_W} tiltKey={`match-${match.id}`} />
+          ) : (
+            <>
+              <CharAvatar name={match.name} color={match.color} size={120} characterId={match.id} />
+              <Text style={styles.matchCharName}>{match.name}</Text>
+            </>
+          )}
+        </View>
+        <Button variant="accent" label={t('去打招呼')} onPress={onHi} style={styles.matchPrimary} />
+        <Pressable style={styles.matchSecondary} onPress={onClose} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.matchSecondaryText}>{t('继续滑')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function DatingScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const customs = useAppStore((s) => s.customCharacters);
   const bonds = useAppStore((s) => s.bonds);
   const squareChats = useAppStore((s) => s.squareChats);
@@ -508,52 +540,27 @@ export default function DatingScreen() {
       ) : null}
 
       {/* 偏好（D-049）：随时改口味，牌池直接按它筛 */}
-      <Modal
-        visible={prefOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPrefOpen(false)}>
-        <Pressable style={styles.prefMask} onPress={() => setPrefOpen(false)}>
-          <Pressable
-            style={[styles.prefSheetWrap, { paddingBottom: insets.bottom + Space.screen }]}
-            onPress={() => {}}>
-            <Card style={styles.prefSheet}>
-              <Text style={styles.prefTitle}>{t('你想遇到谁？')}</Text>
-              <View style={styles.chips}>
-                {PREFS.map((p) => (
-                  <Chip
-                    key={p.key}
-                    label={t(p.label)}
-                    selected={(lovePref ?? 'any') === p.key}
-                    onPress={() => {
-                      useAppStore.getState().setLovePref(p.key);
-                      setPrefOpen(false);
-                    }}
-                  />
-                ))}
-              </View>
-            </Card>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* 配对成功：铺她的主题自带的那块纸（D-258：这一刻是手机本身在庆祝），不压深色遮罩 */}
-      {match ? (
-        <View style={styles.matchOverlay}>
-          {/* 暗纹铺在不带 padding 的外层，留白放内层——带 padding 的容器里 100% 宽的 SVG 铺不满 */}
-          <ThemePaper />
-          <View style={styles.matchInner}>
-            <Text style={styles.matchBig}>{t('配对成功')}</Text>
-            <CharAvatar name={match.name} color={match.color} size={96} characterId={match.id} />
-            <Text style={styles.matchCharName}>{match.name}</Text>
-            <Text style={styles.matchSub}>{t('TA 也心动了')}</Text>
-            <Button label={t('去打招呼')} onPress={() => sayHi(match)} style={styles.matchPrimary} />
-            <Pressable style={styles.matchSecondary} onPress={() => setMatch(null)}>
-              <Text style={styles.matchSecondaryText}>{t('继续滑')}</Text>
-            </Pressable>
-          </View>
+      <BottomSheet visible={prefOpen} onClose={() => setPrefOpen(false)}>
+        <Text style={styles.prefTitle}>{t('你想遇到谁？')}</Text>
+        <View style={styles.chips}>
+          {PREFS.map((p) => (
+            <Chip
+              key={p.key}
+              label={t(p.label)}
+              selected={(lovePref ?? 'any') === p.key}
+              onPress={() => {
+                useAppStore.getState().setLovePref(p.key);
+                setPrefOpen(false);
+              }}
+            />
+          ))}
         </View>
-      ) : null}
+      </BottomSheet>
+
+      {/* 配对成功（D-265）：铺她的主题自带的那块纸（这一刻是手机本身在庆祝），TA 的立绘是一张落在纸上的拍立得 */}
+      <Modal visible={!!match} animationType="fade" onRequestClose={() => setMatch(null)}>
+        {match ? <MatchOverlay match={match} onHi={() => sayHi(match)} onClose={() => setMatch(null)} /> : null}
+      </Modal>
     </AppScreen>
   );
 }
@@ -632,7 +639,7 @@ const styles = themed(() =>
     stamp: {
       position: 'absolute',
       top: 26,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       borderRadius: Shape.radiusPill,
       paddingHorizontal: 18,
       paddingVertical: 8,
@@ -648,7 +655,9 @@ const styles = themed(() =>
       width: 58,
       height: 58,
       borderRadius: Shape.radiusPill,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
+      borderWidth: Shape.stroke,
+      borderColor: Romance.stroke,
       alignItems: 'center',
       justifyContent: 'center',
       ...Elevation.low,
@@ -681,25 +690,17 @@ const styles = themed(() =>
     emptyDeck: { alignItems: 'center', gap: 10, paddingHorizontal: 40, paddingVertical: 24 },
     emptyText: { marginTop: 6, fontSize: Type.scale.sub.size, color: Romance.sub, textAlign: 'center' },
     emptyBtn: { marginTop: 6 },
-    prefMask: { flex: 1, backgroundColor: withAlpha(Romance.ink, 0.45), justifyContent: 'flex-end' },
-    prefSheetWrap: { paddingHorizontal: Space.screen },
-    prefSheet: { paddingVertical: 16, paddingHorizontal: 16 },
-    prefTitle: { fontSize: Type.scale.body.size, fontWeight: '600', color: Romance.ink, marginBottom: 12 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    // 配对成功（D-231）：铺她的桌面壁纸
-    matchOverlay: { ...StyleSheet.absoluteFill },
-    matchInner: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 10,
-      paddingHorizontal: 40,
-    },
-    matchBig: { fontSize: Type.scale.display.size, fontWeight: '600', color: Romance.ink, marginBottom: 10 },
-    matchCharName: { fontSize: Type.scale.xl.size, fontWeight: '600', color: Romance.ink, marginTop: 4 },
-    matchSub: { fontSize: Type.scale.label.size, color: Romance.sub },
-    matchPrimary: { marginTop: 18, paddingHorizontal: 40 },
-    matchSecondary: { padding: 10 },
-    matchSecondaryText: { fontSize: Type.scale.label.size, color: Romance.sub },
+    prefTitle: { fontSize: Type.scale.section.size, fontWeight: Type.scale.section.weight, color: Romance.ink, marginBottom: 16 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+    // 配对成功（D-265）：铺主题自带的那块纸
+    matchOverlay: { flex: 1 },
+    matchInner: { flex: 1, alignItems: 'center', paddingHorizontal: Space.screen + 8 },
+    matchBig: { fontFamily: serifFont(getLang()), fontSize: 34, fontWeight: '700', color: Romance.ink },
+    matchSub: { fontSize: Type.scale.sub.size, fontWeight: '600', color: BASE_PALETTE.accentStrong, marginTop: 10 },
+    matchPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
+    matchCharName: { fontSize: Type.scale.xl.size, fontWeight: '700', color: Romance.ink },
+    matchPrimary: { alignSelf: 'stretch' },
+    matchSecondary: { padding: 12, marginTop: 4 },
+    matchSecondaryText: { fontSize: Type.scale.sub.size, fontWeight: '600', color: Romance.sub },
   })
 );

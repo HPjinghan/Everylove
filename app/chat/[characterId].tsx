@@ -126,7 +126,7 @@ export default function SquareChatScreen() {
   const heart = offered ? HEART_FULL : Math.min(HEART_FULL, chat?.heart ?? 0);
   const left = daysLeft(chat?.lastActiveAt ?? now, now);
   const lastDay = left <= 1;
-  // 「还剩 N 天」：数字用 Fredoka，所以按 {n} 把译文拆成前后两段
+  // 「还剩 N 天」：数字用 Outfit，所以按 {n} 把译文拆成前后两段
   const [leftBefore, leftAfter] = t('还剩 {n} 天').split('{n}');
 
   return (
@@ -160,7 +160,7 @@ export default function SquareChatScreen() {
         </View>
       </View>
 
-      {/* 好奇条吸顶（D-100 / D-157）：白底通栏 + 1.5px 下沿，不随消息滚动 */}
+      {/* 好奇条吸顶（D-157；D-265）：白底、不画线，不随消息滚动 */}
       <View style={styles.heartBar}>
         <Text style={styles.heartLabel}>{t('好奇')}</Text>
         <HeartMeter heart={heart} />
@@ -193,6 +193,7 @@ export default function SquareChatScreen() {
               </View>
               <Button
                 size="sm"
+                variant="accent"
                 label={character.custom ? t('好呀') : t('交换联系方式')}
                 onPress={() =>
                   router.push({
@@ -260,7 +261,7 @@ function HeartMeter({ heart }: { heart: number }) {
 const styles = themed(() =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: Romance.bg },
-    // 顶栏透底、1.5px ink 下沿
+    // 顶栏：白底、不画下沿（D-265）
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -268,18 +269,16 @@ const styles = themed(() =>
       paddingHorizontal: Space.screen,
       paddingTop: 6,
       paddingBottom: 10,
-      borderBottomWidth: Shape.stroke,
-      borderBottomColor: Romance.stroke,
     },
     headerText: { flex: 1 },
     headerName: { fontSize: Type.scale.screenTitle.size, fontWeight: '600', color: Romance.ink },
     headerSub: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 3 },
-    // 右侧标签：白底 r6 11，无描边
+    // 右侧标签：浅灰胶囊
     tag: {
       backgroundColor: Romance.card,
-      borderRadius: Shape.radius,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+      borderRadius: Shape.radiusPill,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
     },
     tagText: { fontSize: Type.scale.timestamp.size, fontWeight: '500', color: Romance.sub },
     tagNum: { fontFamily: Fonts.label, fontSize: Type.scale.timestamp.size, color: Romance.sub },
@@ -290,26 +289,25 @@ const styles = themed(() =>
       alignItems: 'center',
       gap: Space.inlineLoose,
       paddingHorizontal: Space.screen,
-      paddingVertical: 8,
-      backgroundColor: Romance.card,
-      borderBottomWidth: Shape.stroke,
-      borderBottomColor: Romance.stroke,
+      paddingTop: 2,
+      paddingBottom: 10,
     },
     heartLabel: { fontSize: Type.scale.caption.size, fontWeight: '600', color: Romance.accentStrong },
     heartTrack: {
       flex: 1,
-      height: 7,
-      borderRadius: Shape.radiusTail,
-      backgroundColor: Romance.bg,
+      height: 6,
+      borderRadius: Shape.radiusPill,
+      backgroundColor: Romance.card,
       overflow: 'hidden',
     },
-    heartFill: { width: '100%', height: '100%', backgroundColor: Romance.accent, transformOrigin: 'left' },
+    heartFill: { width: '100%', height: '100%', borderRadius: Shape.radiusPill, backgroundColor: Romance.accent, transformOrigin: 'left' },
     heartNum: { fontFamily: Fonts.labelBold, fontSize: Type.scale.caption.size, color: Romance.accentStrong },
     // 这一句涨了多少（D-126）：小字，0 不显示
     // 常驻占宽（够放「+30」），出现 / 消失不挤动进度条
     heartGain: { fontFamily: Fonts.label, fontSize: Type.scale.timestamp.size, color: Romance.accent, width: 24, textAlign: 'right' },
-    // offer 卡：白卡描边，贴在输入栏上方
+    // offer 卡：主题色的浅底，贴在输入栏上方
     cta: {
+      backgroundColor: Romance.accentSoft,
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.inlineLoose,

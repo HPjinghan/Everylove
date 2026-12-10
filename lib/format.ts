@@ -13,7 +13,7 @@ export function timeAgo(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' });
 }
 
-/** X 时间线的紧凑时间（D-206）：12s / 5m / 3h / 2d，一周外 = 月/日——只有数字与拉丁字母，走 Fredoka */
+/** X 时间线的紧凑时间（D-206）：12s / 5m / 3h / 2d，一周外 = 月/日——只有数字与拉丁字母，走 Outfit */
 export function compactAgo(at: number, now = Date.now()): string {
   const s = Math.max(1, Math.floor((now - at) / 1000));
   if (s < 60) return `${s}s`;
@@ -56,7 +56,7 @@ export function daysTogether(createdAt: number, now = Date.now()): number {
 /** 零钱单位（D-129，Harper：不用 ¥，用一个自己的货币）：Coin，整数 */
 export const COIN = 'Coin';
 
-/** 零钱显示：「120 Coin」（数字与 Coin 都是拉丁，可走 Fredoka） */
+/** 零钱显示：「120 Coin」（数字与 Coin 都是拉丁，可走 Outfit） */
 export function money(n: number): string {
   return `${Math.round(n)} ${COIN}`;
 }

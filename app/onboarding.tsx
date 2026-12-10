@@ -1,10 +1,12 @@
 /**
- * Onboarding（D-035；D-080 并成一步；D-100 纸面）：语言 →「先让 TA 们认识你」。
- * 昵称与「更倾向于和什么样的人建立关系」必填（后者既是全性向声明，也是交友推荐的口味过滤，原独立一步「你想被谁爱？」并入此处）；
- * 其余（性别/称呼/职业）都可跳过；生日与完整设定在 设置 → 我的身份 里补充（D-222），也能为单个角色使用不同身份。
- * 第一步「已有账号？去登录」（D-096 → D-125 提到语言按钮正下方、outline 按钮）：换了手机的老用户直接登录把 TA 们接回来，不重走新手流（语言还没选，所以英 / 日 / 韩并排，D-222 去掉中文）。
- * 默认语言 English（D-125）：没选过语言的新装机（TestFlight 公测面向海外）一打开就是英文，语言按钮 English 排第一。
- * 纸面：纯 paper 底（D-222 去掉菱格暗纹）；字段用 Field / Input，选项用 Chip，主按钮 Button——无阴影、无描边输入框、r6。
+ * Onboarding（D-035；D-265 开机设置）：像给一部新手机做开机设置——一屏只问一件事，上方的信号格一格一格亮起来。
+ * 语言 → 昵称（必填）→「更倾向于和什么样的人建立关系」（必选：既是全性向声明，也是交友推荐的口味过滤）
+ * → 性别 / 称呼 / 职业（可跳过）；生日与完整设定在 设置 → 我的身份 里补充（D-222），也能为单个角色使用不同身份。
+ * 语言步「已有账号？去登录」（D-096 → D-125：语言按钮正下方、outline 按钮）：换了手机的老用户直接登录把 TA 们接回来，
+ * 不重走新手流（语言还没选，所以英 / 日 / 韩并排，D-222 去掉中文）。
+ * 默认语言 English（D-125）：没选过语言的新装机一打开就是英文，语言按钮 English 排第一。
+ * 每一步的主按钮固定在底部（键盘起来就贴着键盘），左上「‹」回上一步，右上的语言胶囊回语言步（D-182）。
+ * 草稿放模块级：选语言会让根布局整棵重挂（key 带语言），组件里的 state 留不住——之前选非默认语言要点两次就是这个。
  */
 
 import { useRouter } from 'expo-router';
@@ -16,18 +18,20 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Field, Input } from '@/components/input';
 import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Space, Type } from '@/constants/design';
+import { CONTROL_FONT_SCALE, Shape, Space, Type } from '@/constants/design';
 import { Romance, themed } from '@/constants/theme';
 import { authConfigured } from '@/lib/auth';
-import { t, type Lang } from '@/lib/i18n';
+import { getLang, t, type Lang } from '@/lib/i18n';
 import type { LovePref, UserProfile } from '@/lib/types';
 import { useAppStore } from '@/store/app-store';
 
@@ -53,156 +57,299 @@ const GENDERS: { key: NonNullable<UserProfile['gender']>; label: string }[] = [
   { key: 'unspecified', label: '不想说' },
 ];
 
+type Step = 'lang' | 'name' | 'pref' | 'more';
+const STEPS: Step[] = ['lang', 'name', 'pref', 'more'];
+
+type Gender = NonNullable<UserProfile['gender']>;
+
+/** 新手流的草稿：跨过「选语言 → 整棵重挂」那一下；走完清空 */
+const EMPTY = { step: 'lang' as Step, nickname: '', pref: null as LovePref | null, gender: 'unspecified' as Gender, pronoun: '', occupation: '' };
+const draft = { ...EMPTY };
+/** 草稿只从这里改（组件里不直接动模块级的东西） */
+function saveDraft(patch: Partial<typeof EMPTY>) {
+  Object.assign(draft, patch);
+}
+
+/** 信号格：四格由矮到高，走到第几步亮几格 */
+const SIGNAL_HEIGHTS = [8, 12, 16, 20];
+
+function Signal({ lit }: { lit: number }) {
+  return (
+    <View style={styles.signal} accessibilityLabel={`${lit} / ${SIGNAL_HEIGHTS.length}`}>
+      {SIGNAL_HEIGHTS.map((h, i) => (
+        <View key={h} style={[styles.signalBar, { height: h }, i < lit && styles.signalBarOn]} />
+      ))}
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-
-  const [step, setStep] = useState<'lang' | 'me'>('lang');
   useAppStore((s2) => s2.language); // 语言切换即重渲染
-  const [pref, setPref] = useState<LovePref | null>(null);
-  const [nickname, setNickname] = useState('');
-  const [gender, setGender] = useState<NonNullable<UserProfile['gender']>>('unspecified');
-  const [pronoun, setPronoun] = useState('');
-  const [occupation, setOccupation] = useState('');
 
-  if (step === 'lang') {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top + 80, paddingBottom: insets.bottom }]}>
-        <Text style={styles.title}>Language · 言語 · 언어</Text>
-        <View style={styles.options}>
-          {LANGS.map((l) => (
-            <Button
-              key={l.key}
-              label={l.label}
-              variant="secondary"
-              onPress={() => {
-                useAppStore.getState().setLanguage(l.key);
-                setStep('me');
-              }}
-            />
-          ))}
-        </View>
-        {authConfigured() ? (
-          <View style={styles.signIn}>
-            <Text style={styles.signInHint}>Already have an account? · アカウントをお持ちの方 · 계정이 있으신가요?</Text>
-            <Button
-              label="Sign in · ログイン · 로그인"
-              variant="outline"
-              onPress={() => router.push({ pathname: '/auth', params: { restore: '1' } })}
-            />
-          </View>
-        ) : null}
-      </View>
-    );
-  }
+  const [step, setStepState] = useState<Step>(draft.step);
+  const [nickname, setNicknameState] = useState(draft.nickname);
+  const [pref, setPrefState] = useState<LovePref | null>(draft.pref);
+  const [gender, setGenderState] = useState<Gender>(draft.gender);
+  const [pronoun, setPronounState] = useState(draft.pronoun);
+  const [occupation, setOccupationState] = useState(draft.occupation);
 
-  const ready = !!nickname.trim() && !!pref;
+  // 每次改动同时记进草稿：重挂后从草稿接着走
+  const setStep = (v: Step) => {
+    saveDraft({ step: v });
+    setStepState(v);
+  };
+  const setNickname = (v: string) => {
+    saveDraft({ nickname: v });
+    setNicknameState(v);
+  };
+  const setPref = (v: LovePref) => {
+    saveDraft({ pref: v });
+    setPrefState(v);
+  };
+  const setGender = (v: Gender) => {
+    saveDraft({ gender: v });
+    setGenderState(v);
+  };
+  const setPronoun = (v: string) => {
+    saveDraft({ pronoun: v });
+    setPronounState(v);
+  };
+  const setOccupation = (v: string) => {
+    saveDraft({ occupation: v });
+    setOccupationState(v);
+  };
 
-  const finish = () => {
+  const index = STEPS.indexOf(step);
+  const back = () => setStep(STEPS[Math.max(0, index - 1)]);
+
+  const finish = (withMore: boolean) => {
     const name = nickname.trim();
     if (!name || !pref) return;
     useAppStore.getState().setMe({
       nickname: name,
-      gender,
-      pronoun: pronoun.trim() || undefined,
-      occupation: occupation.trim() || undefined,
+      gender: withMore ? gender : 'unspecified',
+      pronoun: withMore ? pronoun.trim() || undefined : undefined,
+      occupation: withMore ? occupation.trim() || undefined : undefined,
     });
     useAppStore.getState().completeOnboarding(pref);
+    saveDraft(EMPTY);
     router.replace('/');
   };
 
+  const topBar = (
+    <View style={[styles.top, { marginTop: insets.top + 6 }]}>
+      <View style={styles.topSlot}>
+        {step !== 'lang' ? (
+          <Pressable onPress={back} hitSlop={10} style={styles.back} accessibilityRole="button" accessibilityLabel={t('返回')}>
+            <IconSymbol name="chevron.left" size={20} color={Romance.ink} />
+          </Pressable>
+        ) : null}
+      </View>
+      <Signal lit={index + 1} />
+      <View style={[styles.topSlot, styles.topSlotEnd]}>
+        {step !== 'lang' ? (
+          <Pressable onPress={() => setStep('lang')} hitSlop={8} style={styles.langChip} accessibilityRole="button">
+            <Text style={styles.langChipText} maxFontSizeMultiplier={CONTROL_FONT_SCALE}>
+              {LANGS.find((l) => l.key === getLang())?.label}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  let body: React.ReactNode;
+  let footer: React.ReactNode = null;
+
+  if (step === 'lang') {
+    body = (
+      <>
+        <Text style={styles.question}>Language · 言語 · 언어</Text>
+        <View style={styles.options}>
+          {LANGS.map((l) => (
+            <Pressable
+              key={l.key}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+              onPress={() => {
+                // 先记下一步再切语言：切语言会重挂整棵树
+                setStep('name');
+                useAppStore.getState().setLanguage(l.key);
+              }}>
+              <Text style={styles.optionText}>{l.label}</Text>
+              <IconSymbol name="chevron.right" size={14} color={Romance.faint} />
+            </Pressable>
+          ))}
+        </View>
+      </>
+    );
+    footer = authConfigured() ? (
+      <>
+        <Text style={styles.signInHint}>Already have an account? · アカウントをお持ちの方 · 계정이 있으신가요?</Text>
+        <Button
+          label="Sign in · ログイン · 로그인"
+          variant="outline"
+          onPress={() => router.push({ pathname: '/auth', params: { restore: '1' } })}
+        />
+      </>
+    ) : null;
+  } else if (step === 'name') {
+    const ok = !!nickname.trim();
+    body = (
+      <>
+        <Text style={styles.question}>{t('怎么称呼你？')}</Text>
+        <TextInput
+          value={nickname}
+          onChangeText={setNickname}
+          placeholder={t('昵称')}
+          placeholderTextColor={Romance.faint}
+          maxLength={12}
+          autoFocus
+          returnKeyType="next"
+          onSubmitEditing={() => ok && setStep('pref')}
+          style={styles.bigInput}
+        />
+      </>
+    );
+    footer = <Button label={t('继续')} disabled={!ok} onPress={() => setStep('pref')} />;
+  } else if (step === 'pref') {
+    body = (
+      <>
+        <Text style={styles.question}>{t('更倾向于和什么样的人建立关系？')}</Text>
+        <View style={styles.options}>
+          {PREFS.map((o) => {
+            const on = pref === o.key;
+            return (
+              <Pressable
+                key={o.key}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.optionPressed]}
+                onPress={() => setPref(o.key)}>
+                <Text style={styles.optionText}>{t(o.label)}</Text>
+                {on ? (
+                  <View style={styles.check}>
+                    <IconSymbol name="checkmark" size={13} color={Romance.bg} />
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </>
+    );
+    footer = <Button label={t('继续')} disabled={!pref} onPress={() => setStep('more')} />;
+  } else {
+    body = (
+      <>
+        <Text style={styles.question}>{t('先让 TA 们认识你')}</Text>
+        <Field label={t('性别')}>
+          <View style={styles.chips}>
+            {GENDERS.map((g) => (
+              <Chip key={g.key} label={t(g.label)} selected={gender === g.key} onPress={() => setGender(g.key)} />
+            ))}
+          </View>
+        </Field>
+        <Field label={t('称呼 / 代词')}>
+          <Input value={pronoun} onChangeText={setPronoun} placeholder={t('比如：她、他，或你喜欢的叫法')} maxLength={12} />
+        </Field>
+        <Field label={t('职业')}>
+          <Input value={occupation} onChangeText={setOccupation} placeholder={t('比如：学生、设计师、护士')} maxLength={20} />
+        </Field>
+      </>
+    );
+    footer = (
+      <>
+        <Button label={t('进去看看')} onPress={() => finish(true)} />
+        <Pressable onPress={() => finish(false)} hitSlop={8} style={styles.skip} accessibilityRole="button">
+          <Text style={styles.skipText}>{t('跳过')}</Text>
+        </Pressable>
+      </>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {/* 回语言步（D-182）：选错语言不用重装 */}
-      <Pressable onPress={() => setStep('lang')} hitSlop={10} style={[styles.back, { top: insets.top + 8 }]}>
-        <IconSymbol name="chevron.left" size={22} color={Romance.ink} />
-      </Pressable>
+      {topBar}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.meContent,
-            { paddingTop: insets.top + 52, paddingBottom: insets.bottom + 24 },
-          ]}
-          keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>{t('先让 TA 们认识你')}</Text>
-
-          <Field label={t('昵称')} required>
-            <Input
-              value={nickname}
-              onChangeText={setNickname}
-              placeholder={t('怎么称呼你？')}
-              maxLength={12}
-            />
-          </Field>
-
-          <Field label={t('性别')}>
-            <View style={styles.chips}>
-              {GENDERS.map((g) => (
-                <Chip
-                  key={g.key}
-                  label={t(g.label)}
-                  selected={gender === g.key}
-                  onPress={() => setGender(g.key)}
-                />
-              ))}
-            </View>
-          </Field>
-
-          <Field label={t('更倾向于和什么样的人建立关系？')} required>
-            <View style={styles.chips}>
-              {PREFS.map((o) => (
-                <Chip
-                  key={o.key}
-                  label={t(o.label)}
-                  selected={pref === o.key}
-                  onPress={() => setPref(o.key)}
-                />
-              ))}
-            </View>
-          </Field>
-
-          <Field label={t('称呼 / 代词')}>
-            <Input
-              value={pronoun}
-              onChangeText={setPronoun}
-              placeholder={t('比如：她、他，或你喜欢的叫法')}
-              maxLength={12}
-            />
-          </Field>
-
-          <Field label={t('职业')}>
-            <Input
-              value={occupation}
-              onChangeText={setOccupation}
-              placeholder={t('比如：学生、设计师、护士')}
-              maxLength={20}
-            />
-          </Field>
-
-          <Button label={t('进去看看')} disabled={!ready} onPress={finish} style={styles.submit} />
+        <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Animated.View key={step} entering={FadeIn.duration(220)}>
+            {body}
+          </Animated.View>
         </ScrollView>
+        {footer ? <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </View>
   );
 }
 
+/** 这一屏比 App 里的页面多留一点边：一屏只有一件事 */
+const EDGE = Space.screen + 8;
+
 const styles = themed(() =>
   StyleSheet.create({
-    back: { position: 'absolute', left: Space.screen, zIndex: 1, padding: Space.inline },
     flex: { flex: 1 },
-    screen: { flex: 1, backgroundColor: Romance.bg, paddingHorizontal: 28 },
-    title: {
+    screen: { flex: 1, backgroundColor: Romance.bg },
+    top: {
+      height: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: EDGE - 8,
+    },
+    topSlot: { width: Space.topBarSlot, flexDirection: 'row', alignItems: 'center' },
+    topSlotEnd: { justifyContent: 'flex-end', paddingRight: 8 },
+    back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+    signal: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 20 },
+    signalBar: { width: 7, borderRadius: Shape.radiusPill, backgroundColor: Romance.stroke },
+    signalBarOn: { backgroundColor: Romance.ink },
+    langChip: { backgroundColor: Romance.card, borderRadius: Shape.radiusPill, paddingVertical: 7, paddingHorizontal: 13 },
+    langChipText: { fontSize: Type.scale.label.size, fontWeight: '600', color: Romance.ink },
+    content: { flexGrow: 1, paddingHorizontal: EDGE, paddingTop: 36, paddingBottom: 24 },
+    question: {
       fontSize: Type.scale.display.size,
-      lineHeight: Math.round(Type.scale.display.size * 1.25),
-      fontWeight: '600',
+      lineHeight: Math.round(Type.scale.display.size * 1.3),
+      fontWeight: '700',
       color: Romance.ink,
     },
-    options: { marginTop: 40, gap: 10 },
-    signIn: { marginTop: 36, gap: 10 },
-    signInHint: { fontSize: Type.scale.sub.size, fontWeight: '500', color: Romance.sub, textAlign: 'center' },
-    meContent: { flexGrow: 1 },
+    bigInput: {
+      marginTop: 40,
+      paddingVertical: 10,
+      fontSize: Type.scale.h1.size,
+      fontWeight: '600',
+      color: Romance.ink,
+      borderBottomWidth: Shape.borderStrong,
+      borderBottomColor: Romance.ink,
+    },
+    options: { marginTop: 28, gap: Space.inlineLoose + 2 },
+    option: {
+      minHeight: 62,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      borderRadius: Shape.radius,
+      backgroundColor: Romance.card,
+      borderWidth: Shape.borderStrong,
+      borderColor: Romance.card,
+    },
+    optionOn: { borderColor: Romance.ink },
+    optionPressed: { opacity: 0.7 },
+    optionText: { fontSize: Type.scale.lg.size, fontWeight: '600', color: Romance.ink },
+    check: {
+      width: 24,
+      height: 24,
+      borderRadius: Shape.radiusPill,
+      backgroundColor: Romance.ink,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    submit: { marginTop: 30 },
+    footer: { paddingHorizontal: EDGE, paddingTop: 10, gap: 12, backgroundColor: Romance.bg },
+    signInHint: { fontSize: Type.scale.label.size, fontWeight: '500', color: Romance.sub, textAlign: 'center' },
+    skip: { alignSelf: 'center', paddingVertical: 6 },
+    skipText: { fontSize: Type.scale.sub.size, fontWeight: '600', color: Romance.sub },
   })
 );

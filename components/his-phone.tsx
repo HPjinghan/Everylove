@@ -1,6 +1,6 @@
 /**
  * TA 的手机（解锁后的内容，D-082/D-085；D-110 改成一部真的手机）：
- * 打开 = 一块角色色的桌面（同锁屏：角色色通底 + 白 8% 菱格、Fredoka 时钟），上面摆着 TA 的 App：
+ * 打开 = 一块角色色的桌面（同锁屏：角色色通底 + 白 8% 菱格、Outfit 时钟），上面摆着 TA 的 App：
  * Message / 通讯录 / 记事本 / 日历 / 相册——点进去看，左上角 ‹ 回桌面。
  * TA 的手机里不只有她：第一次打开时生成「身边的人」（lib/circle.ts：家人 / 朋友 / 同事 + 和其中几个人的近期聊天），
  * 通讯录里有他们、Message 里有和他们的对话；她的那一格是真实的羁绊会话（TA 视角：TA 的话在右边）。
@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '@/components/card';
 import { CharAvatar } from '@/components/char-avatar';
 import { MingCute, type MingCuteName } from '@/components/mingcute';
-import { DiamondBackground } from '@/components/paper-bg';
+import { RingBackground } from '@/components/paper-bg';
 import { PhoneWallpaper } from '@/components/phone-lock';
 import { Polaroid } from '@/components/polaroid';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -442,7 +442,7 @@ export function PhoneSheet({
           {app === 'wallet' ? (
             <ScrollView contentContainerStyle={styles.listBody}>
               <View style={[styles.walletCard, { backgroundColor: character.color }]}>
-                <DiamondBackground color="#FFFFFF" alpha={0.08} />
+                <RingBackground color="#FFFFFF" alpha={0.08} />
                 <View style={styles.walletCardTop}>
                   <Text style={styles.walletOwner} numberOfLines={1}>
                     {bond.name}
@@ -574,7 +574,7 @@ const styles = themed(() =>
     right: { width: Space.topBarSlot, alignItems: 'flex-end' },
     listBody: { padding: Space.screen, gap: Space.inline, paddingBottom: 40 },
     // Message / 通讯录：白色通栏、行间 1px line（同她的 Message）
-    plainList: { backgroundColor: Romance.card },
+    plainList: { backgroundColor: Romance.bg },
     plainBody: { paddingBottom: 40 },
     convRow: { flexDirection: 'row', alignItems: 'center', gap: Space.inlineLoose, paddingVertical: 10, paddingHorizontal: Space.screen },
     convLine: { borderTopWidth: 1, borderTopColor: Romance.line },
@@ -623,7 +623,7 @@ const styles = themed(() =>
     calDay: { fontFamily: Fonts.label, fontSize: Type.scale.caption.size, color: Romance.accent, width: 64 },
     calWeekday: { fontFamily: Fonts.sans },
     calText: { flex: 1, fontSize: Type.scale.label.size, color: Romance.ink },
-    // timeAgo 是中文 / 各语言的字，不上 Fredoka（D-199）
+    // timeAgo 是中文 / 各语言的字，不上 Outfit（D-199）
     time: { fontSize: Type.scale.timestamp.size, color: Romance.sub },
     albumBody: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.inlineLoose, padding: Space.screen, paddingBottom: 40, justifyContent: 'center' },
   })

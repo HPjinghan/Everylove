@@ -1,5 +1,5 @@
 /**
- * TA 的手机锁屏（D-082/D-084；D-100 纸面）：角色色通底 + 白色 8% 菱格，时钟 Fredoka 84、四个密码点、九宫格方键（r6 白 22%）。
+ * TA 的手机锁屏（D-082/D-084；D-100 纸面）：角色色通底 + 白色 8% 菱格，时钟 Outfit 84、四个密码点、九宫格方键（r6 白 22%）。
  * 猜对即 onUnlock；左下「问 TA 要密码」→ onAsk（父组件给 TA 发一张「想看看你的手机」卡片）。
  * LV4 起有合影就铺合影当壁纸（D-242，PhoneWallpaper 与 TA 的手机桌面共用）。
  * 传了 bondId 时锁屏不关：订阅这个 bond 在按下之后 TA 发的消息，以气泡原地显示（答应带着密码、拒绝也看得见）；
@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CharAvatar } from '@/components/char-avatar';
 import { MingCute } from '@/components/mingcute';
-import { DiamondBackground } from '@/components/paper-bg';
+import { RingBackground } from '@/components/paper-bg';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Shape, Type } from '@/constants/design';
 import { Fonts, Romance, themed, withAlpha } from '@/constants/theme';
@@ -50,7 +50,7 @@ function dateLine(d: Date): string {
 
 /** TA 的手机底（D-242）：角色色上白 8% 菱格；有合影就铺合影、压一层墨色让白字看得清 */
 export function PhoneWallpaper({ uri }: { uri?: string }) {
-  if (!uri) return <DiamondBackground color="#FFFFFF" alpha={0.08} />;
+  if (!uri) return <RingBackground color="#FFFFFF" alpha={0.08} />;
   return (
     <>
       <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -240,7 +240,7 @@ const styles = themed(() =>
     replyRow: { flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'stretch', gap: 8 },
     replyBubbles: { flexShrink: 1, alignItems: 'flex-start', gap: 6 },
     bubble: {
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       borderTopLeftRadius: Shape.radius,
       borderTopRightRadius: Shape.radius,
       borderBottomRightRadius: Shape.radius,

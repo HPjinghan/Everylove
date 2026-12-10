@@ -3,7 +3,7 @@
  * - 日签：每天一次水晶球「看一眼」，按运势给零钱 50–500 Coin + 一句签文。
  * - 转盘：投一笔零钱（50 / 100 / 200 / 500），转到几倍拿几倍（×0.5 / ×1.2 / ×2 / ×5，十格等概率，lib/wallet.ts WHEEL_SLICES）。
  * 余额只在顶上看一眼；流水在钱包 App。
- * 纸面：白卡 + accentSoft 水晶球 / 转盘格（无渐变无阴影），中文走系统字体、数字 Fredoka。
+ * 纸面：白卡 + accentSoft 水晶球 / 转盘格（无渐变无阴影），中文走系统字体、数字 Outfit。
  * 签纸（D-206）：抽到的运势落成一张御神签式的签纸——签号 / 大字运势 / 签文 / 斜盖的金额印章，从水晶球下面滑出来。
  */
 
@@ -272,7 +272,7 @@ const styles = themed(() =>
     glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: withAlpha('#FFFFFF', 0.7) },
     result: { alignItems: 'center', paddingHorizontal: 24, gap: 6 },
     hint: { fontSize: Type.scale.sub.size, color: Romance.sub, marginTop: 4 },
-    // 签纸：白卡窄一点居中，签号 Fredoka、运势大字、分隔线、签文，右下斜盖金额印章
+    // 签纸：白卡窄一点居中，签号 Outfit、运势大字、分隔线、签文，右下斜盖金额印章
     slip: { alignSelf: 'center', width: 240, alignItems: 'center', paddingVertical: 20, paddingHorizontal: 22, gap: 8 },
     slipNo: { fontFamily: Fonts.label, fontSize: Type.scale.caption.size, letterSpacing: 1, color: Romance.sub },
     slipRule: { alignSelf: 'stretch', height: Shape.stroke, backgroundColor: Romance.stroke, marginVertical: 4 },

@@ -1,6 +1,6 @@
 /**
  * 通话页（D-077；D-100 纸面）：全屏，像真的在打电话。深底是设计稿指定的唯一 palette 外常量；
- * 头像 132 r6、侧键 72 r6 白 12%、挂断 80 r6 accent 底（不再用红）图标转 135°；时长数字 Fredoka。
+ * 头像 132 r6、侧键 72 r6 白 12%、挂断 80 r6 accent 底（不再用红）图标转 135°；时长数字 Outfit。
  * 流程：拨号 → TA 接起先开口（引擎通话模式 + 合成播放）→ 自动开始听她说（音量计断句）→ 识别 → TA 回 → 播放 → 再听……
  * 她的话与 TA 的话都进羁绊会话（viaCall）；挂断记「📞 m:ss」并触发记忆提取。
  * 免提 = 播放走扬声器（iOS 类别 .playback）；听筒 = 录音类别 .playAndRecord，iOS 默认从听筒出声。
@@ -593,11 +593,11 @@ const styles = themed(() =>
     meterDotOn: { backgroundColor: Romance.accent },
     meterText: { fontSize: Type.scale.caption.size, color: withAlpha('#FFFFFF', 0.5) },
     controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
-    // 侧键：72 r6 白 12%；挂断：80 r6 accent 底，只转图标不转方块
+    // 侧键：72 的圆、白 12%；挂断：80 的圆、红底，只转图标（D-265：通话页的键像电话的键）
     sideBtn: {
       width: 72,
       height: 72,
-      borderRadius: Shape.radius,
+      borderRadius: Shape.radiusPill,
       backgroundColor: withAlpha('#FFFFFF', 0.12),
       alignItems: 'center',
       justifyContent: 'center',
@@ -610,8 +610,8 @@ const styles = themed(() =>
     hangBtn: {
       width: 80,
       height: 80,
-      borderRadius: Shape.radius,
-      backgroundColor: Romance.accentStrong,
+      borderRadius: Shape.radiusPill,
+      backgroundColor: Romance.danger,
       alignItems: 'center',
       justifyContent: 'center',
     },

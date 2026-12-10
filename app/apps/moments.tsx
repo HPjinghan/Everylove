@@ -135,7 +135,7 @@ export default function FeedScreen() {
 const styles = themed(() =>
   StyleSheet.create({
     // 白通栏：列表底白、行间 1px line
-    feed: { flex: 1, backgroundColor: Romance.card },
+    feed: { flex: 1, backgroundColor: Romance.bg },
     list: { paddingBottom: 96 },
     separator: { height: 1, backgroundColor: Romance.line },
     empty: { alignItems: 'center', paddingVertical: 70 },
@@ -152,7 +152,7 @@ const styles = themed(() =>
       justifyContent: 'center',
       ...Elevation.high,
     },
-    composer: { flex: 1, backgroundColor: Romance.card, paddingHorizontal: Space.screen },
+    composer: { flex: 1, backgroundColor: Romance.bg, paddingHorizontal: Space.screen },
     composerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
     cancel: { fontSize: Type.scale.body.size, color: Romance.ink },
     postBtn: { backgroundColor: TINT },

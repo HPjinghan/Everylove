@@ -39,7 +39,7 @@ import { MingCute } from '@/components/mingcute';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemePaper } from '@/components/wallpaper';
 import { Fonts, Romance, themed } from '@/constants/theme';
-import { Shape, Space, Type } from '@/constants/design';
+import { Elevation, Shape, Space, Type } from '@/constants/design';
 import { loveStyleByLabel, scriptFor } from '@/content/characters';
 import { authConfigured, signedInSession } from '@/lib/auth';
 import {
@@ -505,7 +505,7 @@ function WakeCeremony({ woke, onTalk, onAnother }: { woke: Woke; onTalk: () => v
         </Animated.View>
       </View>
       <View style={styles.ceremonyActions}>
-        <Button label={t('去和 TA 说话')} disabled={!woke.line} onPress={onTalk} />
+        <Button variant="accent" label={t('去和 TA 说话')} disabled={!woke.line} onPress={onTalk} />
         <Pressable onPress={onAnother} disabled={!woke.line} hitSlop={8} style={styles.anotherBtn}>
           <Text style={styles.anotherText}>{t('再捏一个')}</Text>
         </Pressable>
@@ -569,8 +569,8 @@ const styles = themed(() =>
     backBtn: { paddingHorizontal: 22 },
     ceremony: { ...StyleSheet.absoluteFill, justifyContent: 'space-between' },
     ceremonyBody: { alignItems: 'center', gap: 22 },
-    polaroid: { backgroundColor: Romance.card, padding: 10, paddingBottom: 14, borderRadius: Shape.radiusInner, transform: [{ rotate: '-2deg' }] },
-    polaroidPhoto: { width: POLAROID_PHOTO, height: (POLAROID_PHOTO * 4) / 3, overflow: 'hidden', backgroundColor: Romance.line },
+    polaroid: { backgroundColor: Romance.bg, padding: 10, paddingBottom: 14, borderRadius: Shape.radiusPaper, transform: [{ rotate: '-2deg' }], ...Elevation.low },
+    polaroidPhoto: { width: POLAROID_PHOTO, height: (POLAROID_PHOTO * 4) / 3, overflow: 'hidden', borderRadius: Shape.radiusPhoto, backgroundColor: Romance.card },
     polaroidName: { fontFamily: Fonts.initial, fontSize: Type.scale.md.size, color: Romance.ink, textAlign: 'center', marginTop: 10 },
     firstLine: { backgroundColor: Romance.bubbleHim, borderRadius: Shape.radiusBubble, paddingVertical: 10, paddingHorizontal: 14, maxWidth: '80%' },
     ceremonyActions: { paddingHorizontal: 32, gap: Space.inlineLoose, alignItems: 'stretch' },

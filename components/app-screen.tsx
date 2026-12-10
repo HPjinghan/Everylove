@@ -10,12 +10,12 @@ import { CONTROL_FONT_SCALE, Shape, Space, Type } from '@/constants/design';
 import { Fonts, Romance, themed } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
-/** 纯拉丁的 App 名（Message / X）走 Fredoka——设计系统「数字与拉丁标签」那一档（D-206） */
+/** 纯拉丁的 App 名（Messages / X）走 Outfit——设计系统「数字与拉丁标签」那一档（D-206） */
 const LATIN = /^[A-Za-z0-9 .]+$/;
 
 /**
- * 手机壳内 App 的通用外框（D-021；D-231 小手机）：白色顶栏、居中标题、左「‹ 桌面」强调色、
- * 右动作槽（用 HeaderAction，强调色）、下沿一根细线；内容区浅灰底。桌面制导航深度 +1，返回必须处处可达。
+ * 手机壳内 App 的通用外框（D-021；D-265 白桃乌龙）：白底、不画顶栏的底线——左一枚墨色「‹」、紧跟靠左的大标题、
+ * 右动作槽（用 HeaderAction，浅灰胶囊）。内容区同一块白底。桌面制导航深度 +1，返回必须处处可达。
  */
 export function AppScreen({
   title,
@@ -46,28 +46,28 @@ function Frame({ title, children, right, onBack }: { title: string; children: Re
   const p = usePalette();
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <Pressable
           onPress={() =>
             onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/')
           }
           hitSlop={10}
+          accessibilityRole="button"
           accessibilityLabel={t('返回')}
           style={styles.back}>
-          <IconSymbol name="chevron.left" size={18} color={p.accent} />
-          <Text style={[styles.backText, { color: p.accent }]} maxFontSizeMultiplier={CONTROL_FONT_SCALE}>{t('桌面')}</Text>
+          <IconSymbol name="chevron.left" size={20} color={p.ink} />
         </Pressable>
         <Text style={[styles.title, LATIN.test(title) && styles.titleLatin]} numberOfLines={1} maxFontSizeMultiplier={CONTROL_FONT_SCALE}>
           {title}
         </Text>
-        <View style={styles.right}>{right}</View>
+        {right ? <View style={styles.right}>{right}</View> : null}
       </View>
       <View style={styles.body}>{children}</View>
     </View>
   );
 }
 
-/** 顶栏右侧的文字动作：14/600 primary（禁用 muted） */
+/** 顶栏右侧的文字动作（D-265）：浅灰胶囊里的墨色字 15/600（禁用变浅） */
 export function HeaderAction({
   label,
   onPress,
@@ -81,10 +81,14 @@ export function HeaderAction({
   cooldownMs?: number;
 }) {
   const press = useGuardedPress(onPress, cooldownMs);
-  const p = usePalette();
   return (
-    <Pressable onPress={press} disabled={disabled} hitSlop={10}>
-      <Text style={[styles.action, { color: p.accent }, disabled && styles.actionDisabled]} numberOfLines={1} maxFontSizeMultiplier={CONTROL_FONT_SCALE}>
+    <Pressable
+      onPress={press}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.action, pressed && !disabled && styles.actionPressed]}>
+      <Text style={[styles.actionText, disabled && styles.actionDisabled]} numberOfLines={1} maxFontSizeMultiplier={CONTROL_FONT_SCALE}>
         {label}
       </Text>
     </Pressable>
@@ -97,20 +101,32 @@ const styles = themed(() =>
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: Space.screen,
+      // 「‹」的触摸块往左让出 8，字形才和下面内容的左沿对齐
+      paddingLeft: Space.screen - 8,
+      paddingRight: Space.screen,
       paddingBottom: 10,
-      // 顶栏白底、一条细分隔线下沿（D-231）
-      backgroundColor: Romance.card,
-      borderBottomWidth: Shape.stroke,
-      borderBottomColor: Romance.stroke,
+      minHeight: 52,
+      backgroundColor: Romance.bg,
     },
-    back: { flexDirection: 'row', alignItems: 'center', width: Space.topBarSlot, gap: 2 },
-    backText: { fontSize: Type.scale.nav.size, fontWeight: '400' },
-    title: { flex: 1, textAlign: 'center', fontSize: Type.scale.screenTitle.size, fontWeight: '600', color: Romance.ink },
-    titleLatin: { fontFamily: Fonts.labelBold, fontWeight: '400', fontSize: Type.scale.lg.size },
-    right: { width: Space.topBarSlot, alignItems: 'flex-end' },
-    action: { fontSize: Type.scale.nav.size, fontWeight: '600' },
-    actionDisabled: { color: Romance.sub },
+    back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+    title: {
+      flex: 1,
+      marginLeft: 4,
+      fontSize: Type.scale.largeTitle.size,
+      fontWeight: Type.scale.largeTitle.weight,
+      color: Romance.ink,
+    },
+    titleLatin: { fontFamily: Fonts.labelBold, fontWeight: '400' },
+    right: { flexDirection: 'row', alignItems: 'center', gap: Space.inline, marginLeft: Space.inline },
+    action: {
+      backgroundColor: Romance.card,
+      borderRadius: Shape.radiusPill,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+    },
+    actionPressed: { opacity: 0.6 },
+    actionText: { fontSize: Type.scale.sub.size, fontWeight: '600', color: Romance.ink },
+    actionDisabled: { color: Romance.faint },
     body: { flex: 1 },
   })
 );

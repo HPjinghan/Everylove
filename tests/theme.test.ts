@@ -1,5 +1,5 @@
 /**
- * 主题与壁纸（D-258）：每个主题的强调色压白字读得清、中性色不跟主题；老存档的壁纸色块 id 迁成主题、壁纸回到主题自带的纸。
+ * 主题与壁纸（D-258；D-265）：每个主题的强调色压白字读得清、中性色不跟主题（屏幕底是白的；灰块带一点主题色，跟主题）；老存档的壁纸色块 id 迁成主题、壁纸回到主题自带的纸。
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -34,11 +34,12 @@ describe('主题', () => {
     }
   });
 
-  it('中性色（字、卡片、分隔线、危险红）不跟主题', async () => {
+  it('中性色（字、屏幕底、分隔线、危险红）不跟主题；TA 的气泡就是那块灰', async () => {
     const { BASE_PALETTE, paletteOf, THEME_IDS } = await actual();
     for (const id of THEME_IDS) {
       const p = paletteOf(id);
-      for (const k of ['ink', 'sub', 'faint', 'card', 'line', 'stroke', 'danger'] as const) expect(p[k]).toBe(BASE_PALETTE[k]);
+      for (const k of ['ink', 'sub', 'faint', 'bg', 'line', 'stroke', 'danger'] as const) expect(p[k]).toBe(BASE_PALETTE[k]);
+      expect(p.bubbleHim).toBe(p.card);
     }
   });
 });

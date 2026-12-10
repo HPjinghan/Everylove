@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 
 /**
- * 主题（D-258）：设置 → 主题换的是**系统向 App 的强调色一族**（Messages / 通讯录 / 记事本 / 日历 / 设置 / 外出……的按钮、
- * 选中、她的气泡、聊天纸、底色里那一点点色）和主题自带的那块壁纸纸；字色、卡片、分隔线、危险红是中性的，不跟主题。
+ * 主题（D-258；D-265 白桃乌龙）：设置 → 主题换的是**系统向 App 的主题色一族**（Messages / 通讯录 / 记事本 / 日历 / 设置 / 外出……的
+ * 选中、她的气泡、未读、链接、灰块里那一点点色）和主题自带的那块壁纸；屏幕底、字色、分隔线、主按钮（墨色）、危险红是中性的，不跟主题。
  * 第三方类 App（X / 交友 / 外卖 / 幸运签）不跟主题：它们用 `<AppScreen fixedPalette>` 圈起来，里面的
  * primitive 经 usePalette() 取 BASE_PALETTE，文件里直接引 BASE_PALETTE。
  * 壁纸是另一件事（D-258）：默认铺主题自带的纸，也可以换成照片（store.wallpaper，components/wallpaper.tsx）。
@@ -11,7 +11,9 @@ import { Platform } from 'react-native';
  */
 
 export interface RomancePalette {
+  /** 屏幕底：白 */
   bg: string;
+  /** 放在白底上的浅灰块：卡片、输入框、TA 的气泡（D-265：层级 = 白底 → 浅灰块，不描边不投影） */
   card: string;
   ink: string;
   sub: string;
@@ -32,17 +34,17 @@ export interface RomancePalette {
 }
 
 /** 跟主题走的那几个键；其余是中性的 */
-type ThemeKeys = 'bg' | 'accent' | 'accentSoft' | 'accentStrong' | 'bubbleMe';
+type ThemeKeys = 'card' | 'accent' | 'accentSoft' | 'accentStrong' | 'bubbleMe';
 
 /**
- * 中性底（D-231 一部有自己特色的小手机）：浅灰底、白卡片、近黑的字、细分隔线；强调色是我们自己的品牌粉。
+ * 中性底（D-265 白桃乌龙）：白底、暖灰的块、墨色的字、细分隔线；主题色默认是我们自己的品牌粉，只给「活的东西」。
  * 也是第三方类 App 用的那一套（不跟主题）。
  */
 export const BASE_PALETTE: RomancePalette = {
-  bg: '#F6F3F5', card: '#FFFFFF', ink: '#211B1F', sub: '#8C8389', faint: '#C8C1C6',
-  accent: '#E8578A', accentSoft: '#FDECF2', line: '#EEE8EB', stroke: '#DED6DA',
-  accentStrong: '#C2185B', gold: '#E0B98A', night: '#1E1A1D',
-  bubbleHim: '#FFFFFF', bubbleMe: '#E8578A', danger: '#E5484D',
+  bg: '#FFFFFF', card: '#F6F3F1', ink: '#262022', sub: '#8F878A', faint: '#CBC4C6',
+  accent: '#E8578A', accentSoft: '#FCEBF1', line: '#EEEAE8', stroke: '#E4DFDD',
+  accentStrong: '#C2185B', gold: '#E0B98A', night: '#262022',
+  bubbleHim: '#F6F3F1', bubbleMe: '#E8578A', danger: '#E5484D',
 };
 
 export type ThemeId = 'paper' | 'dawn' | 'eight' | 'sea' | 'matcha' | 'milk';
@@ -51,41 +53,41 @@ export interface Theme {
   label: string;
   /** 跟主题走的那几个色 */
   colors: Pick<RomancePalette, ThemeKeys>;
-  /** 主题自带的壁纸纸：底色 + 菱格暗纹的线色（暗纹与强调色同一族，不再全是粉线） */
+  /** 主题自带的壁纸（D-265）：一块很浅的底色 + 两道环的颜色（同一族、深一档） */
   paper: { bg: string; pattern: string };
 }
 
-/** 六个主题（D-258）：纸面 = 设计系统原色（默认）；其余各一族颜色，白字压在强调色上要读得清 */
+/** 六个主题（D-258）：纸面 = 品牌粉配暖白的壁纸（默认）；其余各一族颜色，白字压在主题色上要读得清；card = 带一点主题色的浅灰块 */
 export const THEMES: Record<ThemeId, Theme> = {
   paper: {
     label: '纸面',
-    colors: { bg: BASE_PALETTE.bg, accent: '#E8578A', accentSoft: '#FDECF2', accentStrong: '#C2185B', bubbleMe: '#E8578A' },
-    paper: { bg: '#FFD6E7', pattern: '#C2185B' },
+    colors: { card: BASE_PALETTE.card, accent: '#E8578A', accentSoft: '#FCEBF1', accentStrong: '#C2185B', bubbleMe: '#E8578A' },
+    paper: { bg: '#F8F0ED', pattern: '#F1E5E1' },
   },
   dawn: {
     label: '拂晓',
-    colors: { bg: '#F7F3F1', accent: '#E8693F', accentSoft: '#FFF0E8', accentStrong: '#B8481F', bubbleMe: '#E8693F' },
-    paper: { bg: '#FFDCC8', pattern: '#C2562B' },
+    colors: { card: '#F7F4F2', accent: '#E8693F', accentSoft: '#FFF0E8', accentStrong: '#B8481F', bubbleMe: '#E8693F' },
+    paper: { bg: '#FDEFE6', pattern: '#F9DCCB' },
   },
   eight: {
     label: '晚八点',
-    colors: { bg: '#F5F3F8', accent: '#7E5FD0', accentSoft: '#F1ECFA', accentStrong: '#5C3FAE', bubbleMe: '#7E5FD0' },
-    paper: { bg: '#D9CEF0', pattern: '#5C3FAE' },
+    colors: { card: '#F5F3F8', accent: '#7E5FD0', accentSoft: '#F1ECFA', accentStrong: '#5C3FAE', bubbleMe: '#7E5FD0' },
+    paper: { bg: '#F0EBF9', pattern: '#DED4F2' },
   },
   sea: {
     label: '归墟',
-    colors: { bg: '#F2F5F7', accent: '#2F86BE', accentSoft: '#E6F2F9', accentStrong: '#1F6593', bubbleMe: '#2F86BE' },
-    paper: { bg: '#C9E3F2', pattern: '#1F6593' },
+    colors: { card: '#F2F5F7', accent: '#2F86BE', accentSoft: '#E6F2F9', accentStrong: '#1F6593', bubbleMe: '#2F86BE' },
+    paper: { bg: '#E8F3F9', pattern: '#CFE5F2' },
   },
   matcha: {
     label: '抹茶',
-    colors: { bg: '#F3F6F1', accent: '#4F9142', accentSoft: '#EAF4E5', accentStrong: '#356E2A', bubbleMe: '#4F9142' },
-    paper: { bg: '#D5E8C9', pattern: '#356E2A' },
+    colors: { card: '#F3F6F1', accent: '#4F9142', accentSoft: '#EAF4E5', accentStrong: '#356E2A', bubbleMe: '#4F9142' },
+    paper: { bg: '#ECF4E6', pattern: '#D6E8CB' },
   },
   milk: {
     label: '奶白',
-    colors: { bg: '#F7F5F1', accent: '#A87B4F', accentSoft: '#F7EFE4', accentStrong: '#7E5833', bubbleMe: '#A87B4F' },
-    paper: { bg: '#F0E3D0', pattern: '#7E5833' },
+    colors: { card: '#F7F5F1', accent: '#A87B4F', accentSoft: '#F7EFE4', accentStrong: '#7E5833', bubbleMe: '#A87B4F' },
+    paper: { bg: '#F8F1E6', pattern: '#EDDFC9' },
   },
 };
 
@@ -98,7 +100,9 @@ export function isThemeId(id: unknown): id is ThemeId {
 
 /** 某个主题下的整套配色 */
 export function paletteOf(id: ThemeId): RomancePalette {
-  return { ...BASE_PALETTE, ...THEMES[id].colors };
+  const colors = THEMES[id].colors;
+  // TA 的气泡就是那块浅灰（跟着主题带一点色）
+  return { ...BASE_PALETTE, ...colors, bubbleHim: colors.card };
 }
 
 /** token 色的半透明版（D-100）：遮罩 / 暗场用它，不手写 rgba；只接受 #RRGGBB */
@@ -139,9 +143,13 @@ export function themed<T extends object>(factory: () => T): T {
   });
 }
 
-/** 设计系统字体（D-084）：label = Fredoka 500（数字、标签、时间戳）、labelBold = Fredoka 600（时钟、大数字）；正文用系统字体——Fredoka 是这部小手机自己的字。字体在 app/_layout.tsx 用 useFonts 加载 */
-const FREDOKA = { label: 'Fredoka_500Medium', labelBold: 'Fredoka_600SemiBold' };
-/** 头像单字（D-100）：设计稿用 Noto Serif SC；iOS 不带它，用系统自带的宋体（Songti SC）代替，不另装 CJK 字体 */
+/**
+ * 设计系统字体（D-265）：label = Outfit 500（数字、拉丁标签、时间戳）、labelBold = Outfit 600（时钟、大数字、拉丁 App 名）——
+ * 几何圆的数字，干净不幼；正文与所有中日韩文字用系统字体。字体在 app/_layout.tsx 用 useFonts 加载。
+ * serif = 仪式时刻的衬线（配对成功、缔结、升级、传记）：系统自带的宋体 / 明朝 / 明朝体，按界面语言取，见 serifFont()。
+ */
+const OUTFIT = { label: 'Outfit_500Medium', labelBold: 'Outfit_600SemiBold' };
+/** 头像单字（D-100）：iOS 用系统自带的宋体（Songti SC），不另装 CJK 字体 */
 const INITIAL_IOS = 'Songti SC';
 
 export const Fonts = Platform.select({
@@ -155,7 +163,7 @@ export const Fonts = Platform.select({
     /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
     initial: INITIAL_IOS,
-    ...FREDOKA,
+    ...OUTFIT,
   },
   default: {
     sans: 'normal',
@@ -163,15 +171,33 @@ export const Fonts = Platform.select({
     rounded: 'normal',
     mono: 'monospace',
     initial: 'serif',
-    ...FREDOKA,
+    ...OUTFIT,
   },
   web: {
     sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     serif: "Georgia, 'Times New Roman', serif",
     rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
     mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-    label: "'Fredoka', 'SF Pro Rounded', sans-serif",
-    labelBold: "'Fredoka', 'SF Pro Rounded', sans-serif",
+    label: "'Outfit_500Medium', 'Outfit', system-ui, sans-serif",
+    labelBold: "'Outfit_600SemiBold', 'Outfit', system-ui, sans-serif",
     initial: "'Noto Serif SC', 'Songti SC', serif",
   },
 });
+
+/** 各语言系统自带的衬线（iOS）：中 宋体 / 日 明朝 / 韩 明朝体 / 英 New York */
+const SERIF_IOS: Record<string, string> = {
+  zh: 'Songti SC',
+  ja: 'Hiragino Mincho ProN',
+  ko: 'AppleMyungjo',
+  en: 'ui-serif',
+};
+
+/**
+ * 仪式时刻的衬线（D-265）：系统 = 无衬线，心动 = 衬线。按界面语言取系统自带的那一款；非 iOS 回落通用 serif。
+ * 用法：`{ fontFamily: serifFont(getLang()) }`——只给配对成功 / 缔结 / 升级 / 传记这类时刻的标题与正文，不进日常界面。
+ */
+export function serifFont(lang: string): string {
+  if (Platform.OS === 'ios') return SERIF_IOS[lang] ?? SERIF_IOS.en;
+  if (Platform.OS === 'web') return "'Songti SC', 'Noto Serif SC', 'Hiragino Mincho ProN', Georgia, serif";
+  return 'serif';
+}

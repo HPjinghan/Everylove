@@ -74,7 +74,7 @@ export function XProfile({ characterId, now, onClose }: { characterId: string | 
 
 const styles = themed(() =>
   StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: Romance.card },
+    sheet: { flex: 1, backgroundColor: Romance.bg },
     banner: { height: BANNER_H },
     close: {
       position: 'absolute',
@@ -88,7 +88,7 @@ const styles = themed(() =>
       justifyContent: 'center',
     },
     headRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: Space.screen, marginTop: -AVATAR / 2 },
-    avatarRing: { padding: 3, borderRadius: Shape.radiusPill, backgroundColor: Romance.card },
+    avatarRing: { padding: 3, borderRadius: Shape.radiusPill, backgroundColor: Romance.bg },
     profileBtn: {
       borderWidth: Shape.stroke,
       borderColor: Romance.stroke,

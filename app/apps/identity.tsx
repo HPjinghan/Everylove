@@ -56,7 +56,7 @@ const PREFS: { key: LovePref; label: string }[] = [
   { key: 'nonhuman', label: '非人类' },
 ];
 
-/** 文本字段：Field + Input；占位写举例，不写「可不填」；numeric = 值是数字（生日）时用 Fredoka */
+/** 文本字段：Field + Input；占位写举例，不写「可不填」；numeric = 值是数字（生日）时用 Outfit */
 function TextField({
   label,
   hint,

@@ -300,7 +300,7 @@ export default function OutingSceneScreen() {
                 <View style={styles.offerText}>
                   <Text style={styles.offerTitle}>{t('TA 想和你交换联系方式')}</Text>
                 </View>
-                <Button label={t('交换')} size="sm" onPress={() => router.push({ pathname: '/adopt/[characterId]', params: { characterId: cid } })} />
+                <Button label={t('交换')} size="sm" variant="accent" onPress={() => router.push({ pathname: '/adopt/[characterId]', params: { characterId: cid } })} />
               </Card>
             ))}
             {shooting ? (
@@ -436,14 +436,12 @@ const styles = themed(() =>
       paddingHorizontal: Space.screen,
       paddingTop: 6,
       paddingBottom: 10,
-      borderBottomWidth: Shape.stroke,
-      borderBottomColor: Romance.stroke,
     },
     headerText: { flex: 1, minWidth: 0 },
     headerName: { fontSize: Type.scale.md.size, fontWeight: '600', color: Romance.ink },
     headerSub: { fontSize: Type.scale.timestamp.size, color: Romance.sub, marginTop: 1 },
     headerTemp: { fontFamily: Fonts.label, fontSize: Type.scale.timestamp.size, color: Romance.sub },
-    leaveBtn: { backgroundColor: Romance.card, borderRadius: Shape.radius, paddingHorizontal: 10, paddingVertical: 6 },
+    leaveBtn: { backgroundColor: Romance.card, borderRadius: Shape.radiusPill, paddingHorizontal: 12, paddingVertical: 7 },
     leaveText: { fontSize: Type.scale.timestamp.size, fontWeight: '600', color: Romance.sub },
     // 场景条：像素小场景 + 一句钩子
     sceneBanner: { alignItems: 'center', gap: 6, paddingVertical: 8 },
@@ -454,18 +452,18 @@ const styles = themed(() =>
     actionChip: {
       backgroundColor: Romance.card,
       borderRadius: Shape.radiusPill,
-      borderWidth: Shape.stroke,
-      borderColor: Romance.stroke,
+      borderWidth: Shape.border,
+      borderColor: Romance.card,
       paddingHorizontal: 12,
       paddingVertical: 6,
     },
     actionChipText: { fontSize: Type.scale.caption.size, color: Romance.ink },
     toChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderColor: Romance.accent },
     toChipText: { fontSize: Type.scale.caption.size, fontWeight: '600', color: Romance.accent },
-    everyone: { width: 32, height: 32, borderRadius: Shape.radius, backgroundColor: Romance.bg, alignItems: 'center', justifyContent: 'center' },
+    everyone: { width: 32, height: 32, borderRadius: Shape.radiusInner, backgroundColor: Romance.card, alignItems: 'center', justifyContent: 'center' },
     shootRow: { flexDirection: 'row', gap: Space.inlineLoose, paddingHorizontal: Space.screen, paddingBottom: 8 },
     shootBtn: { flex: 1, paddingVertical: 11 },
-    offerCard: { flexDirection: 'row', alignItems: 'center', gap: Space.inlineLoose, marginHorizontal: Space.screen, marginBottom: 8 },
+    offerCard: { flexDirection: 'row', alignItems: 'center', gap: Space.inlineLoose, marginHorizontal: Space.screen, marginBottom: 8, backgroundColor: Romance.accentSoft },
     offerText: { flex: 1 },
     offerTitle: { fontSize: Type.scale.sub.size, fontWeight: '600', color: Romance.ink },
     emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },

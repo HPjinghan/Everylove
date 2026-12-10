@@ -1,6 +1,6 @@
 /**
  * 电话（D-030；D-077 真通话；D-100 纸面）：显示可通话的人 = 加好友（缔结契约）的 TA 们。
- * 白卡描边行：头像 48、名 15/600、副文 12 muted（LV 数字 Fredoka）、右侧 42 primary + 1.5 描边方块内 phoneSimple 20 白。
+ * 白卡描边行：头像 48、名 15/600、副文 12 muted（LV 数字 Outfit）、右侧 42 primary + 1.5 描边方块内 phoneSimple 20 白。
  * 拨打 → 全屏通话页 app/call/[characterId]（管线式：识别 → 引擎通话模式 → 合成，见 lib/call.ts）。
  */
 

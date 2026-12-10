@@ -1,6 +1,6 @@
 /**
  * 会话「+」面板的玩法（D-081/D-084；D-100 纸面 token 迁移）：外出邀请（地点 → 时间）/ 红包。
- * 地点行用 Card、金额 chips 用 Chip、输入用 Input、提交用 Button；红包不再用红，金额是白卡里的 accent Fredoka。
+ * 地点行用 Card、金额 chips 用 Chip、输入用 Input、提交用 Button；红包不再用红，金额是白卡里的 accent Outfit。
  * 位置在 components/location-picker.tsx（真实地图）；查手机的锁屏在 components/phone-lock.tsx（iPhone 式）、
  * 解锁后的内容在 components/his-phone.tsx（记事本 / 日历 / Message / 相册，D-085）。
  */
@@ -184,7 +184,7 @@ const styles = themed(() =>
     rowBody: { flex: 1 },
     rowTitle: { fontSize: Type.scale.body.size, fontWeight: '600', color: Romance.ink },
     rowSub: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 2 },
-    // 金额：白卡 + accent Fredoka（不再用红）
+    // 金额：白卡 + accent Outfit（不再用红）
     amountCard: { paddingVertical: 28, alignItems: 'center' },
     amount: { fontFamily: Fonts.labelBold, fontSize: Type.scale.display.size, color: Romance.accentStrong },
     balance: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 6 },

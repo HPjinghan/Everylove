@@ -48,7 +48,7 @@ import { showToast } from '@/components/toast';
 import { alertNoVoice, micGate } from '@/components/voice-gate';
 import { findCharacter, meForCharacter, useAppStore } from '@/store/app-store';
 
-/** Fredoka 只给数字与拉丁（D-100）：生日这类可能带中文的值回落系统字体 */
+/** Outfit 只给数字与拉丁（D-100）：生日这类可能带中文的值回落系统字体 */
 const LATIN = /^[\x20-\x7E]*$/;
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
@@ -356,7 +356,7 @@ export default function BondScreen() {
 const styles = themed(() =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: Romance.bg },
-    // 顶栏：透底、只有 1.5px 墨色下沿
+    // 顶栏：白底、不画下沿（D-265）
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -364,8 +364,6 @@ const styles = themed(() =>
       paddingHorizontal: Space.screen,
       paddingTop: 6,
       paddingBottom: 10,
-      borderBottomWidth: Shape.stroke,
-      borderBottomColor: Romance.stroke,
     },
     back: { paddingRight: 2 },
     headerMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Space.inlineLoose },

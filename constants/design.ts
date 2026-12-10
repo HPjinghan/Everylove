@@ -1,55 +1,66 @@
 /**
- * 设计 token · 非色彩（D-231：一部有自己特色的小手机）——颜色在 constants/theme.ts；这里是形状 / 字号 / 间距 / 图案。
+ * 设计 token · 非色彩（D-265 白桃乌龙：一部白色的小手机）——颜色在 constants/theme.ts；这里是形状 / 字号 / 间距。
  *
- * 一句话：尽可能像一部手机，但不像任何一个具体型号——手机里的 App 该有的版式（列表、分组卡片、细分隔线、彩色 App 图块、
- * 小组件、通知横幅），细节是我们自己的：品牌粉、Fredoka 写数字、圆润的圆角。不用毛玻璃。
- * 甜的地方是桌面壁纸：纸面（粉底 + 菱格暗纹，原 D-083 设计系统）是壁纸之一，其余是同一套暗纹的浅底。
- * 界面只引这里与 Romance token，不手写圆角 / 字号 / hex；阴影只用 Elevation 两档。
- * 背景图案的实现在 components/paper-bg.tsx（DiamondBackground 只给壁纸用）。
+ * 一句话：白底墨字，一点主题色。层级靠字号与留白——大标题靠左；成组的东西收进一块暖灰的块（设置的分组、一张卡、
+ * 一个输入框、一条气泡），通栏列表平铺只隔一根细线。形状只有两种：圆润方块（物件：头像、图块、卡片、图片）
+ * 与胶囊（动作：按钮、chip、输入栏）。主按钮是墨色胶囊；主题色只给活的东西（她的气泡、未读、好奇、选中、关系往前走的那一步）。
+ * 不用毛玻璃、不用渐变、不铺暗纹；阴影只用 Elevation 两档。仪式时刻的标题用衬线（theme.ts serifFont）。
+ * 界面只引这里与 Romance token，不手写圆角 / 字号 / hex。
  */
 
 import { StyleSheet } from 'react-native';
 
-/** 形状 · 描边 · 阴影 */
+/** 形状 · 描边 */
 export const Shape = {
-  /** 默认圆角：卡片、分组列表、输入框 */
-  radius: 10,
-  /** 嵌套内层（分段选中块、小缩略图） */
-  radiusInner: 7,
+  /** 默认圆角：卡片、浅灰块、图片 */
+  radius: 16,
+  /** 嵌套内层（分段选中块、小缩略图、小标签） */
+  radiusInner: 10,
+  /** 输入框（多行）；单行输入栏用胶囊 */
+  radiusInput: 14,
   /** 聊天气泡与尾角 */
-  radiusBubble: 18,
-  radiusTail: 5,
-  /** 按钮 */
-  radiusButton: 12,
-  /** 胶囊（chip、角标、小标签） */
+  radiusBubble: 20,
+  radiusTail: 6,
+  /** 按钮：胶囊 */
+  radiusButton: 999,
+  /** 胶囊（chip、角标、输入栏） */
   radiusPill: 999,
-  /** 桌面 App 图块：圆润的方块（边长 60 → 16） */
-  radiusIcon: 16,
+  /** 桌面 App 图块：圆润的方块（边长 60 → 18） */
+  radiusIcon: 18,
   /** 桌面小组件、通知横幅 */
-  radiusWidget: 22,
+  radiusWidget: 24,
   /** Dock 托盘 */
-  radiusDock: 30,
+  radiusDock: 32,
+  /** 底部抽屉的上两角 */
+  radiusSheet: 28,
+  /** 相纸（拍立得的白框）与框里的照片：纸是方的，只收一点角 */
+  radiusPaper: 6,
+  radiusPhoto: 3,
   /** 手机外壳 */
   radiusShell: 44,
-  /** 结构性分隔线：一根细线（颜色 = Romance.stroke）——顶栏下沿、输入栏上沿、列表行间 */
+  /** 结构性分隔线：一根细线（颜色 = Romance.stroke）——列表行间、输入栏上沿 */
   stroke: StyleSheet.hairlineWidth,
-  /** 看得见的细边：outline 按钮、选中描边 */
+  /** 看得见的细边：outline 按钮 */
   border: 1,
-  /** 卡片不描边、不投影：层级靠 白卡 / 浅灰底；浮起的东西用 Elevation */
+  /** 加重的边：选中的选项、一屏一问里的大输入框底线 */
+  borderStrong: 2,
+  /** 卡片不描边、不投影：层级靠 白底 / 浅灰块；浮起的东西用 Elevation */
   shadow: 'none',
 } as const;
 
-/** 字体：Fredoka（数字、时钟、标题、导航、标签、按钮文字、时间戳）/ 系统字体（正文与中文）/ Noto Serif SC（仅头像单字） */
+/** 字体：Outfit（数字、时钟、拉丁标签、时间戳）/ 系统字体（正文与中日韩文字）/ 系统衬线（头像单字与仪式时刻） */
 export const Type = {
-  /** Fredoka 需装 @expo-google-fonts/fredoka（500 / 600）后填入；未装时回落系统圆体 */
-  label: 'Fredoka',
+  label: 'Outfit',
   body: 'system-ui',
   /** 角色头像单字 */
   initial: 'Noto Serif SC',
   scale: {
-    // 设计稿 line-height 0.9；RN iOS 按行高裁字形，小于 1 会把 Fredoka 的顶切掉，故落地取 1（D-104）
+    // RN iOS 按行高裁字形，小于 1 会把字的顶切掉，故取 1（D-104）
     clock: { size: 84, lineHeight: 1, letterSpacing: -2, weight: '600' },
     display: { size: 30, lineHeight: 1, weight: '600' },
+    // 大标题（D-265）：App 顶栏的标题、一屏一问的问题；分区标题次一档
+    largeTitle: { size: 28, weight: '700' },
+    section: { size: 20, weight: '700' },
     // 手机 App 的常用字号：标题 17 / 正文 17 / 次要 15 / 注脚 13 / 说明 12 / 时间 11
     screenTitle: { size: 17, weight: '600' },
     cardTitle: { size: 17, weight: '600' },
@@ -83,12 +94,12 @@ export const DISPLAY_FONT_SCALE = 1.1;
 /** 间距 */
 export const Space = {
   /** 屏幕左右留白；块之间的垂直间距 */
-  screen: 16,
+  screen: 20,
   /** 行内元素间距（头像 · 文字 · 时间戳） */
   inline: 8,
   inlineLoose: 10,
-  /** 卡片 / 列表行内距 11 × 16（列表行约 44pt 高） */
-  cardY: 11,
+  /** 卡片 / 列表行内距 14 × 16（列表行约 50pt 高） */
+  cardY: 14,
   cardX: 16,
   /** 大按钮 / Dock 图块之间 */
   tileGap: 22,
@@ -102,12 +113,12 @@ export const Space = {
   matchCardRatio: 3 / 4,
   matchBehindScale: 0.94,
   matchBehindOffset: 14,
-  /** 气泡：内距 8 × 13、最大宽 75% */
-  bubbleY: 8,
-  bubbleX: 13,
+  /** 气泡：内距 10 × 14、最大宽 75% */
+  bubbleY: 10,
+  bubbleX: 14,
   bubbleMaxWidth: '75%',
-  /** 输入框高 36；状态栏 54；顶栏左右槽位 84 */
-  inputHeight: 36,
+  /** 输入栏高 40；状态栏 54；顶栏左右槽位 84 */
+  inputHeight: 40,
   statusBar: 54,
   topBarSlot: 84,
   /** 图标：图块内 30，栏内 22–24 */
@@ -123,20 +134,20 @@ export const Space = {
 } as const;
 
 /**
- * 浮起（D-231）：只给浮在内容上的东西一点影子——low = 分段选中块 / 拍立得 / 桌面图块与小组件，high = 底部动作卡与通知横幅。
+ * 浮起：只给浮在内容上的东西一点影子——low = 分段选中块 / 拍立得 / 桌面图块与小组件，high = 底部抽屉与通知横幅。
  * 普通卡片、按钮、列表都不用。
  */
 export const Elevation = {
-  low: { shadowColor: '#000000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
-  high: { shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
+  low: { shadowColor: '#000000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  high: { shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
 } as const;
 
-/** 表面与图案（只做背景暗纹，透明度 ≤ 16%；不在内容区放图案） */
+/**
+ * 壁纸上的两道环（D-265）：主题自带的壁纸 = 浅底 + 从右上角荡开的两道宽环（ring ring）。
+ * 全按容器宽度的比例：圆心、两道环的直径、环的宽度——整屏和设置里的小样是同一个图形。
+ */
 export const Pattern = {
-  /** 桌面、Match 等浅内容页底：paper + 菱格 14px、线 1px、accent 7% */
-  diamond: { cell: 14, line: 1, alpha: 0.07 },
-  /** 仅聊天流：120px 平铺 SVG（心、环、钻石、十字），accent 线 1.4px、16%，底 chat paper（= accentSoft） */
-  chatWallpaper: { tile: 120, line: 1.4, alpha: 0.16 },
+  rings: { centerX: 0.94, centerY: 0.2, diameters: [1.24, 2.08], band: 0.17 },
 } as const;
 
 /** TA 的手机里的记事本卡（D-100）：唯一的米色纸面，只用在这一处 */

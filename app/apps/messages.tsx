@@ -1,6 +1,6 @@
 /**
  * Message（D-027；D-100 纸面）：白色通栏列表——结构元素不做卡片。
- * 行 10×14、头像 54、名 16/600、预览 13 muted、时间 Fredoka 11 muted、未读角标 primary r6 高 19 Fredoka 白字；行间 1px line。
+ * 行 10×14、头像 54、名 16/600、预览 13 muted、时间 Outfit 11 muted、未读角标 primary r6 高 19 Outfit 白字；行间 1px line。
  * 加了好友的 + 自己创造、还在认识中的 TA（D-261，名字旁标「认识中」、点进试聊）；交友配对的试聊不入这里。
  */
 
@@ -19,7 +19,7 @@ import { t } from '@/lib/i18n';
 import type { ChatMessage } from '@/lib/types';
 import { findCharacter, useAppStore } from '@/store/app-store';
 
-/** Fredoka 只给数字与拉丁（D-100）：「昨天」这类中文时间词回落系统字体 */
+/** Outfit 只给数字与拉丁（D-100）：「昨天」这类中文时间词回落系统字体 */
 const LATIN = /^[\x20-\x7E]*$/;
 
 /** 一行会话：羁绊，或自己创造、还在认识中的 TA（D-261） */
@@ -160,8 +160,8 @@ const styles = themed(() =>
     empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 80 },
     emptyText: { marginTop: 16, fontSize: Type.scale.sub.size, color: Romance.sub, textAlign: 'center', lineHeight: 22 },
     emptyBtn: { marginTop: 20 },
-    // 通栏列表：白底、1px line 分隔，不做卡片
-    list: { backgroundColor: Romance.card },
+    // 通栏列表：白底、行间一根细线，不做卡片
+    list: { backgroundColor: Romance.bg },
     sep: { height: 1, backgroundColor: Romance.line },
     row: {
       flexDirection: 'row',
@@ -180,7 +180,7 @@ const styles = themed(() =>
     rowRight: { alignItems: 'flex-end', gap: 5 },
     rowTime: { fontSize: Type.scale.timestamp.size, fontWeight: '500', color: Romance.sub },
     rowTimeLatin: { fontFamily: Fonts.label, fontSize: Type.scale.timestamp.size, color: Romance.sub },
-    // 未读角标：primary r6、高 19、Fredoka 白字；没有未读留同高占位，时间才能对齐
+    // 未读角标：primary r6、高 19、Outfit 白字；没有未读留同高占位，时间才能对齐
     unread: {
       minWidth: 19,
       height: 19,

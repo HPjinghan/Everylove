@@ -1,5 +1,5 @@
 /**
- * 轻提示（D-079；D-100 纸面：ink 底白字 r6、无阴影）：全局一条，顶部淡入、两秒多后淡出（可指定停留时长，D-110 模型失败只停 1 秒）；任何地方 showToast() 即可。
+ * 轻提示（D-079；D-265：墨色胶囊白字、浮起）：全局一条，顶部淡入、两秒多后淡出（可指定停留时长，D-110 模型失败只停 1 秒）；任何地方 showToast() 即可。
  * 宿主 <ToastHost /> 挂在根布局；不在树上时 showToast 静默。
  */
 
@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, useAnimatedValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Shape, Type } from '@/constants/design';
+import { Elevation, Shape, Type } from '@/constants/design';
 import { Romance, themed } from '@/constants/theme';
 
 let emit: ((text: string, durationMs: number) => void) | null = null;
@@ -71,9 +71,10 @@ const styles = themed(() =>
       alignSelf: 'center',
       maxWidth: '82%',
       backgroundColor: Romance.ink,
-      borderRadius: Shape.radius,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      borderRadius: Shape.radiusWidget,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      ...Elevation.high,
     },
     text: { color: '#FFFFFF', fontSize: Type.scale.label.size, fontWeight: '500', textAlign: 'center' },
   })

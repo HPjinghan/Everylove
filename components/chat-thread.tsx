@@ -1,7 +1,7 @@
 /**
  * 共用聊天线程（D-100 纸面）：试聊、羁绊会话、外出场景都用它。
  * 纸面规格：聊天流底 accentSoft + 120px 涂鸦壁纸（components/paper-bg）；TA 的气泡白 r6/6/6/2、我的气泡 primary 白字 r6/6/2/6，
- * 内距 9×13、最大宽 72%、正文 15/22；时间戳 Fredoka 11 muted（我的消息之后 TA 说过话即「已读」）；
+ * 内距 9×13、最大宽 72%、正文 15/22；时间戳 Outfit 11 muted（我的消息之后 TA 说过话即「已读」）；
  * 系统条 ink 底白字 12 r6，tone='hint' 的系统消息是白底 accent 字；输入栏白底 1.5px 上沿：+ / mic / paper 色输入框 38 高 / 相册（有字时换成发送）。
  *
  * 消息能力（D-030 / D-073 / D-081 / D-091）：
@@ -41,7 +41,6 @@ import { ActionSheet, ConfirmSheet, showAlert, type SheetAction } from '@/compon
 import { CardShell } from '@/components/card-bubble';
 import { CharAvatar } from '@/components/char-avatar';
 import { MingCute } from '@/components/mingcute';
-import { ChatWallpaper } from '@/components/paper-bg';
 import { PhotoViewer, Polaroid, type ViewerShot } from '@/components/polaroid';
 import { DevelopingFilm } from '@/components/developing';
 import { TypingDots } from '@/components/typing-dots';
@@ -733,7 +732,6 @@ export function ChatThread({
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.listWrap}>
-        <ChatWallpaper />
         <FlatList
           inverted
           data={data}
@@ -908,11 +906,12 @@ export function ChatThread({
 const styles = themed(() =>
   StyleSheet.create({
     flex: { flex: 1 },
-    listWrap: { flex: 1, backgroundColor: Romance.accentSoft },
+    // 聊天流（D-265）：一块白底，不铺壁纸——TA 的气泡是浅灰块，她的气泡是主题色
+    listWrap: { flex: 1, backgroundColor: Romance.bg },
     list: { backgroundColor: 'transparent' },
     listContent: { paddingHorizontal: Space.screen, paddingTop: 12, paddingBottom: 8 },
     bannerWrap: { marginBottom: 10 },
-    msgRow: { flexDirection: 'row', marginVertical: 6, alignItems: 'flex-end', gap: Space.inline },
+    msgRow: { flexDirection: 'row', marginVertical: 5, alignItems: 'flex-end', gap: Space.inline },
     msgRowHim: { justifyContent: 'flex-start' },
     msgRowMe: { justifyContent: 'flex-end' },
     // 气泡（D-231）：圆润的聊天气泡、靠近说话人那一角收小，无描边无阴影
@@ -939,22 +938,19 @@ const styles = themed(() =>
     bracketKeyOff: { color: Romance.faint },
     inputNote: { backgroundColor: NOTE_PAPER.bg },
     polaroidRow: { alignItems: 'center', marginVertical: 12 },
-    // 系统条：ink 底白字 r6；hint：白底 accent 字
+    // 系统条（D-265）：白底上一行居中的浅墨小字，不垫底；hint：主题色浅底胶囊
     systemText: {
       fontSize: Type.scale.caption.size,
       fontWeight: '500',
-      color: '#FFFFFF',
-      backgroundColor: withAlpha(Romance.ink, 0.35),
+      color: Romance.sub,
       paddingHorizontal: 12,
       paddingVertical: 3,
-      borderRadius: Shape.radiusPill,
-      overflow: 'hidden',
       textAlign: 'center',
     },
     hintText: {
       fontSize: Type.scale.caption.size,
       color: Romance.accentStrong,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.accentSoft,
       paddingHorizontal: 12,
       paddingVertical: 5,
       borderRadius: Shape.radiusPill,
@@ -964,8 +960,8 @@ const styles = themed(() =>
     recalledText: { fontSize: Type.scale.caption.size, color: Romance.sub },
     quote: {
       borderLeftWidth: 3,
-      borderLeftColor: Romance.line,
-      backgroundColor: Romance.accentSoft,
+      borderLeftColor: Romance.faint,
+      backgroundColor: withAlpha(Romance.ink, 0.05),
       borderRadius: Shape.radiusInner,
       paddingHorizontal: 8,
       paddingVertical: 5,
@@ -1004,27 +1000,25 @@ const styles = themed(() =>
     replyBody: { flex: 1 },
     replyName: { fontSize: Type.scale.timestamp.size, fontWeight: '600', color: Romance.accent },
     replyText: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 1 },
-    // 输入栏：白底、一条 1.5px 上沿
+    // 输入栏（D-265）：白底、不画上沿——输入框自己是一块浅灰
     inputBar: {
       flexDirection: 'row',
       // 输入框长高时两边的按钮贴底（D-229）
       alignItems: 'flex-end',
       gap: Space.inlineLoose,
       paddingHorizontal: Space.screen,
-      paddingTop: 10,
-      backgroundColor: Romance.card,
-      borderTopWidth: Shape.stroke,
-      borderTopColor: Romance.stroke,
+      paddingTop: 8,
+      backgroundColor: Romance.bg,
     },
     input: {
       flex: 1,
       minHeight: Space.inputHeight,
-      maxHeight: INPUT_LINE_H * INPUT_MAX_LINES + 18,
+      maxHeight: INPUT_LINE_H * INPUT_MAX_LINES + 20,
       borderRadius: Shape.radiusBubble,
-      backgroundColor: Romance.bg,
-      paddingHorizontal: 14,
-      paddingTop: 9,
-      paddingBottom: 9,
+      backgroundColor: Romance.card,
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 10,
       fontSize: Type.scale.md.size,
       lineHeight: INPUT_LINE_H,
       color: Romance.ink,
@@ -1042,13 +1036,13 @@ const styles = themed(() =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // 录音条（D-091）：占满输入栏中段；计时用 Fredoka，提示语放不下就尾部省略，绝不撑破
+    // 录音条（D-091）：占满输入栏中段；计时用 Outfit，提示语放不下就尾部省略，绝不撑破
     recordingPill: {
       flex: 1,
       minWidth: 0,
       height: Space.inputHeight,
       borderRadius: Shape.radiusBubble,
-      backgroundColor: Romance.bg,
+      backgroundColor: Romance.card,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -1062,14 +1056,14 @@ const styles = themed(() =>
       flexWrap: 'wrap',
       paddingHorizontal: Space.screen,
       paddingTop: 12,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
     },
     extraTile: { width: '25%', alignItems: 'center', paddingVertical: 8 },
     extraIcon: {
       width: 58,
       height: 58,
       borderRadius: Shape.radiusIcon,
-      backgroundColor: Romance.bg,
+      backgroundColor: Romance.card,
       alignItems: 'center',
       justifyContent: 'center',
     },

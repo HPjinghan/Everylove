@@ -36,7 +36,7 @@ const GRID_GAP = 12;
 /** 多久看一眼钟（谁在按小时变、营业按分钟变） */
 const TICK_MS = 60_000;
 
-/** 「今天 20:30」拆成日与钟点：钟点（以及纯数字的日期）用 Fredoka */
+/** 「今天 20:30」拆成日与钟点：钟点（以及纯数字的日期）用 Outfit */
 function splitPlanTime(at: number): { day: string; clock: string; dayNumeric: boolean } {
   const label = planTimeLabel(at);
   const i = label.lastIndexOf(' ');
@@ -126,7 +126,7 @@ export default function OutingScreen() {
       title={t('外出')}
       right={bonds.length ? <HeaderAction label={t('约 TA')} onPress={() => setPlanOpen(true)} /> : undefined}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        {/* 天气条：白 r6 9×14，温度 Fredoka */}
+        {/* 天气条：白 r6 9×14，温度 Outfit */}
         <View style={styles.weatherStrip}>
           <MingCute name={WEATHER_ICON[w.id]} size={Space.iconBar} color={Romance.accent} />
           <Text style={styles.weatherText} numberOfLines={1}>

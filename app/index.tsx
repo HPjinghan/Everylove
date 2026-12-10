@@ -46,8 +46,8 @@ import { WeatherWidget } from '@/components/weather-widget';
 import { appById, DEFAULT_DESKTOP_ORDER, type DesktopApp } from '@/constants/apps';
 import { CONTROL_FONT_SCALE, DISPLAY_FONT_SCALE, Elevation, Shape, Space, Type } from '@/constants/design';
 import { Wallpaper, useWallpaperPhoto } from '@/components/wallpaper';
-import { Fonts, Romance, themed, withAlpha } from '@/constants/theme';
-import { localeOf, t } from '@/lib/i18n';
+import { Fonts, Romance, serifFont, themed, withAlpha } from '@/constants/theme';
+import { getLang, localeOf, t } from '@/lib/i18n';
 import { useXNewCount } from '@/lib/posts';
 import { useAppStore, useHydrated } from '@/store/app-store';
 
@@ -826,7 +826,7 @@ function IntroReveal() {
             {'\n'}
             {t('多了一个人')}
           </Text>
-          <Button label={t('看看里面有什么')} onPress={() => setStep(0)} style={styles.introBtn} />
+          <Button variant="outline" label={t('看看里面有什么')} onPress={() => setStep(0)} style={styles.introBtn} />
         </View>
       ) : card ? (
         <View style={styles.introCenter}>
@@ -836,6 +836,7 @@ function IntroReveal() {
           <Text style={styles.introTitle}>{t(card.title)}</Text>
           <Text style={styles.introLine}>{t(card.line)}</Text>
           <Button
+            variant="outline"
             label={step + 1 < INTRO_CARDS.length ? t('下一个') : t('开始吧')}
             onPress={() => (step + 1 < INTRO_CARDS.length ? setStep(step + 1) : finish())}
             style={styles.introBtn}
@@ -859,7 +860,7 @@ const styles = themed(() =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.inlineLoose,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       borderRadius: Shape.radiusWidget,
       paddingVertical: Space.cardY,
       paddingHorizontal: Space.screen,
@@ -883,7 +884,7 @@ const styles = themed(() =>
       color: Romance.sub,
       marginTop: 1,
     },
-    // 大时钟：Fredoka 600 84 / 0.9、字距 -2；副行拉丁标签 Fredoka 500 13、字距 1
+    // 大时钟：Outfit 600 84、字距 -2；副行拉丁标签 Outfit 500 13、字距 1
     clockBlock: { alignItems: 'center', marginTop: 18, marginBottom: 10 },
     bigClock: {
       fontFamily: Fonts.labelBold,
@@ -932,7 +933,7 @@ const styles = themed(() =>
       right: DOCK_INSET,
       height: DOCK_H,
       borderRadius: Shape.radiusDock,
-      backgroundColor: withAlpha('#FFFFFF', 0.5),
+      backgroundColor: withAlpha('#FFFFFF', 0.62),
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -949,7 +950,7 @@ const styles = themed(() =>
       justifyContent: 'center',
       ...Elevation.low,
     },
-    // 字标图块（D-229：X 用 Fredoka 写一个 X，不借「关闭」的 ✕）
+    // 字标图块（D-229：X 用 Outfit 写一个 X，不借「关闭」的 ✕）
     iconGlyph: { fontFamily: Fonts.labelBold, fontSize: Type.scale.display.size, lineHeight: Type.scale.display.size + 4 },
     // 日历图块：星期一行 + 大日期
     calGlyph: { alignItems: 'center' },
@@ -974,7 +975,7 @@ const styles = themed(() =>
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3,
     },
-    // 未读角标：红色胶囊、白字，图块右上
+    // 未读角标：主题色胶囊、白字，图块右上（D-265：未读是活的东西）
     badge: {
       position: 'absolute',
       top: -8,
@@ -982,10 +983,12 @@ const styles = themed(() =>
       minWidth: 22,
       height: 22,
       borderRadius: Shape.radiusPill,
-      backgroundColor: Romance.danger,
+      backgroundColor: Romance.accent,
+      borderWidth: Shape.borderStrong,
+      borderColor: Romance.bg,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 5,
+      paddingHorizontal: 4,
     },
     badgeText: {
       fontFamily: Fonts.labelBold,
@@ -1007,8 +1010,9 @@ const styles = themed(() =>
     },
     introCenter: { alignItems: 'center', paddingHorizontal: 40, gap: 4 },
     introBig: {
+      fontFamily: serifFont(getLang()),
       fontSize: Type.scale.display.size,
-      fontWeight: '600',
+      fontWeight: '700',
       color: '#FFFFFF',
       textAlign: 'center',
       lineHeight: 42,
@@ -1017,7 +1021,7 @@ const styles = themed(() =>
       width: 76,
       height: 76,
       borderRadius: Shape.radiusIcon + 4,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Space.screen,

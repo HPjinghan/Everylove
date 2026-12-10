@@ -1,6 +1,6 @@
 /**
  * 相册（D-020/D-024/D-056/D-079；D-100 纸面）：你们的拍立得墙——外出拍的照片按下快门即入册（store.album）。
- * 按日分组、每行三张拍立得（components/polaroid.tsx：白框 1.5 描边 r6、Fredoka 10 手写字、微倾角）；点开大图 + 分享。
+ * 按日分组、每行三张拍立得（components/polaroid.tsx：白框 1.5 描边 r6、Outfit 10 手写字、微倾角）；点开大图 + 分享。
  * D-079 之前的存档照片并在羁绊会话里，仍从 bond.messages 兜底汇集。
  */
 

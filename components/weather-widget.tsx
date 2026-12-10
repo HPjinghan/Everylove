@@ -1,5 +1,5 @@
 /**
- * 桌面的天气小组件（D-036 / D-231）：一条晴空蓝的长条，白字——图标、现在的温度、天气、高低温、城市（没定位写一句天气）；点开天气页。
+ * 桌面的天气小组件（D-036；D-265）：一条白色的长条，墨字、晴空蓝的天气图标——图标、现在的温度、天气、高低温、城市（没定位写一句天气）；点开天气页。
  * 桌面（app/index.tsx）与设置 → 小组件的预览（D-263）共用。
  */
 
@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { MingCute, WEATHER_ICON } from '@/components/mingcute';
 import { WIDGET_TINT } from '@/constants/apps';
 import { CONTROL_FONT_SCALE, DISPLAY_FONT_SCALE, Elevation, Shape, Space, Type } from '@/constants/design';
-import { Fonts, themed, withAlpha } from '@/constants/theme';
+import { Fonts, Romance, themed } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { tempNow, todayWeather, weatherCity } from '@/lib/weather';
 
@@ -29,7 +29,7 @@ export function WeatherWidget({ interactive = true }: { interactive?: boolean })
   return (
     <Pressable style={styles.weatherWrap} disabled={!interactive} onPress={() => router.push('/weather')}>
       <View style={styles.weather}>
-        <MingCute name={WEATHER_ICON[w.id]} size={WEATHER_ICON_SIZE} color="#FFFFFF" />
+        <MingCute name={WEATHER_ICON[w.id]} size={WEATHER_ICON_SIZE} color={WIDGET_TINT.weather} />
         <Text style={styles.weatherTemp} maxFontSizeMultiplier={DISPLAY_FONT_SCALE}>
           {tempNow(w)}°
         </Text>
@@ -51,7 +51,7 @@ export function WeatherWidget({ interactive = true }: { interactive?: boolean })
 
 const styles = themed(() =>
   StyleSheet.create({
-    // 天气小组件（D-231）：晴空蓝底、白字，圆角比图块大一号
+    // 天气小组件（D-265）：白底墨字，圆角比图块大一号，带一点浮起
     weatherWrap: { alignSelf: 'center' },
     weather: {
       flexDirection: 'row',
@@ -60,31 +60,31 @@ const styles = themed(() =>
       paddingVertical: 10,
       paddingHorizontal: 18,
       borderRadius: Shape.radiusWidget,
-      backgroundColor: WIDGET_TINT.weather,
+      backgroundColor: Romance.bg,
       ...Elevation.low,
     },
     weatherTemp: {
       fontFamily: Fonts.labelBold,
       fontSize: 44,
-      color: '#FFFFFF',
+      color: Romance.ink,
     },
     weatherInfo: {},
     weatherLabel: {
       fontSize: Type.scale.label.size,
       lineHeight: 18,
       fontWeight: '600',
-      color: '#FFFFFF',
+      color: Romance.ink,
     },
     weatherRange: {
       fontFamily: Fonts.label,
       fontSize: Type.scale.label.size,
       lineHeight: 18,
-      color: withAlpha('#FFFFFF', 0.85),
+      color: Romance.sub,
     },
     weatherLine: {
       fontSize: Type.scale.label.size,
       lineHeight: 18,
-      color: withAlpha('#FFFFFF', 0.85),
+      color: Romance.sub,
     },
   })
 );

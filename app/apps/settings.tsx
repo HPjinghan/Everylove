@@ -64,7 +64,7 @@ function flattenChildren(children: ReactNode): ReactNode[] {
   );
 }
 
-/** 小时步进：Fredoka 数字，两侧 −/+（D-120 勿扰时段） */
+/** 小时步进：Outfit 数字，两侧 −/+（D-120 勿扰时段） */
 function HourStepper({ value, onChange }: { value: number; onChange: (h: number) => void }) {
   const step = (d: number) => onChange((value + d + 24) % 24);
   return (
@@ -123,7 +123,7 @@ function Row({
   value?: string;
   /** 值置灰（未开放的功能） */
   dim?: boolean;
-  /** 值是数字：Fredoka */
+  /** 值是数字：Outfit */
   numeric?: boolean;
   /** 行下方的一句说明，与行同属一格（不隔分区线） */
   hint?: string;
@@ -680,7 +680,7 @@ const styles = themed(() =>
       alignItems: 'center',
       backgroundColor: Romance.bg,
     },
-    langItemOn: { backgroundColor: Romance.accent },
+    langItemOn: { backgroundColor: Romance.ink },
     langText: { fontSize: Type.scale.label.size, fontWeight: '500', color: Romance.sub },
     langTextOn: { color: '#FFFFFF' },
     // 主题小纸：52×88，右下一颗气泡色；选中外圈强调色 2 留 1
@@ -696,11 +696,11 @@ const styles = themed(() =>
       padding: SWATCH_RING.gap,
       borderRadius: Shape.radius + SWATCH_RING.gap + SWATCH_RING.width,
     },
-    swatchRingOn: { borderColor: Romance.accent },
+    swatchRingOn: { borderColor: Romance.ink },
     swatch: { width: 52, height: 88, borderRadius: Shape.radius, overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'flex-end', padding: 6 },
     swatchBubble: { width: 26, height: 14, borderRadius: Shape.radiusPill },
     swatchLabel: { fontSize: Type.scale.timestamp.size, color: Romance.sub, textAlign: 'center', marginTop: 4 },
-    swatchLabelOn: { color: Romance.accent },
+    swatchLabelOn: { color: Romance.ink, fontWeight: '600' },
     quietRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.inline, paddingVertical: 10, paddingHorizontal: Space.cardX },
     quietDash: { fontFamily: Fonts.label, fontSize: Type.scale.sub.size, color: Romance.sub },
     stepper: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Romance.bg, borderRadius: Shape.radius, paddingHorizontal: 4 },

@@ -3,7 +3,7 @@
  * 给 TA 起名（兼确认，D-223 并掉了只有一个按钮的开场）→ 迁移仪式动画 → 直接开聊（开门/推送步已随 D-046 下线；称呼与生日不再问，D-088：
  * TA 叫她的名字 = 她的昵称，生日在「我的身份」里）。
  * 槽位不限（D-210）：缔结不再判定槽位，订阅管流量、语音分钟与「他在」的密度。
- * 纸面：paper 底 + 菱格；居中头像 84、标题 22、主按钮 Button、「再想想」13 muted；无阴影。
+ * 版式（D-265）：铺主题自带的那块纸；居中头像 84、衬线标题、白色输入框、主题色的「交换联系方式」（关系往前走的那一步）、「再想想」13 muted。
  */
 
 import * as Haptics from 'expo-haptics';
@@ -27,13 +27,13 @@ import { Button } from '@/components/button';
 import { CharAvatar } from '@/components/char-avatar';
 import { Input } from '@/components/input';
 import { ThemePaper } from '@/components/wallpaper';
-import { Romance, themed } from '@/constants/theme';
+import { Romance, serifFont, themed } from '@/constants/theme';
 import { authConfigured, signedInSession } from '@/lib/auth';
 import { generateCharacterLines } from '@/lib/character-lines';
-import { t } from '@/lib/i18n';
+import { getLang, t } from '@/lib/i18n';
 import { requestNotificationPermission } from '@/lib/notifications';
 import { findCharacter, useAppStore } from '@/store/app-store';
-import { Shape, Type } from '@/constants/design';
+import { Elevation, Shape, Type } from '@/constants/design';
 
 /** 两步（D-223）：起名（兼确认）→ 仪式。原「开始缔结」那一步只剩标题 + 按钮（槽位 D-210 起不限），已并掉 */
 type Step = 'names' | 'ceremony';
@@ -115,6 +115,7 @@ export default function AdoptScreen() {
               />
               {/* 按钮跟着这条路走：交友配对 = 交换联系方式；自创 = 做朋友 */}
               <Button
+                variant="accent"
                 label={character.custom ? t('和 TA 做朋友') : t('交换联系方式')}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -220,19 +221,18 @@ const styles = themed(() =>
     screen: { flex: 1 },
     content: { paddingHorizontal: 28, flexGrow: 1, justifyContent: 'center' },
     center: { alignItems: 'center' },
-    h1: { fontSize: Type.scale.xxl.size, fontWeight: '600', color: Romance.ink, marginTop: 20, textAlign: 'center' },
-    nameInput: { marginTop: 10 },
+    h1: { fontFamily: serifFont(getLang()), fontSize: Type.scale.xxl.size, fontWeight: '700', color: Romance.ink, marginTop: 24, textAlign: 'center' },
+    nameInput: { marginTop: 18, backgroundColor: Romance.bg, textAlign: 'center' },
     primaryBtn: { marginTop: 28, alignSelf: 'center', paddingHorizontal: 40 },
     secondaryBtn: { marginTop: 14, alignSelf: 'center', paddingHorizontal: 32 },
     cancelLink: { marginTop: 18, alignSelf: 'center' },
     cancelLinkText: { fontSize: Type.scale.label.size, color: Romance.sub },
-    // 显影框：立绘外一圈白框 + 描边（同拍立得），相纸盖在立绘上
+    // 显影框：立绘外一圈白框（同拍立得），相纸盖在立绘上
     reveal: {
       padding: 6,
-      backgroundColor: Romance.card,
-      borderWidth: Shape.stroke,
-      borderColor: Romance.stroke,
+      backgroundColor: Romance.bg,
       borderRadius: Shape.radius,
+      ...Elevation.low,
     },
     revealFilm: {
       position: 'absolute',
@@ -244,6 +244,6 @@ const styles = themed(() =>
       backgroundColor: Romance.ink,
     },
     ceremonyLines: { marginTop: 30, gap: 14, alignItems: 'center' },
-    ceremonyLine: { fontSize: Type.scale.md.size, color: Romance.ink, textAlign: 'center' },
+    ceremonyLine: { fontFamily: serifFont(getLang()), fontSize: Type.scale.lg.size, fontWeight: '600', color: Romance.ink, textAlign: 'center' },
   })
 );

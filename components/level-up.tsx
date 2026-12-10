@@ -2,7 +2,7 @@
  * 升级时刻（D-208）：羁绊在会话里升了一级——不只是一条系统条，屏幕暗下来、TA 的立绘和新的等级一起浮上来，
  * success 震动；点一下或 4 秒后自己退。系统条照旧留在会话里（store appendBond 写的「羁绊升级 · LVn · 阶段」）。
  * 只在她正看着这段会话时升级才演（打开那一刻的等级记为已看过）；离开时升的，回来只看到系统条。
- * 纸面：遮罩 ink 60%（withAlpha），白卡 1.5px 描边 r6，等级 Fredoka 大字、阶段名系统字体；无阴影无渐变。
+ * 纸面：遮罩 ink 60%（withAlpha），白卡 1.5px 描边 r6，等级 Outfit 大字、阶段名系统字体；无阴影无渐变。
  */
 
 import { useEffect, useState } from 'react';
@@ -61,10 +61,8 @@ const styles = themed(() =>
       alignItems: 'center',
       paddingVertical: 26,
       paddingHorizontal: Space.cardX,
-      backgroundColor: Romance.card,
-      borderWidth: Shape.stroke,
-      borderColor: Romance.stroke,
-      borderRadius: Shape.radius,
+      backgroundColor: Romance.bg,
+      borderRadius: Shape.radiusWidget,
     },
     eyebrow: { fontSize: Type.scale.label.size, fontWeight: '600', color: Romance.sub, marginTop: 18 },
     level: { fontFamily: Fonts.labelBold, fontSize: 56, lineHeight: 60, color: Romance.accentStrong, marginTop: 2 },

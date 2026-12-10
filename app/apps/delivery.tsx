@@ -1,7 +1,7 @@
 /**
  * 外卖（D-129）：像一个外卖平台——选给谁点（自己 / 缔结的 TA）→ 选店 → 加减数量 → 留一句话 → 下单（扣 Coin）；
  * 「订单」里是所有单子（她点的、TA 给她点的），状态按时间推：商家接单 → 骑手取餐 → 在路上 → 已送达。
- * 外卖平台的黄（D-231）：强调色 = 桌面图块的黄、上面写黑字；白卡 + Chip / Segmented / Input / Button，价格 Fredoka。
+ * 外卖平台的黄（D-231）：强调色 = 桌面图块的黄、上面写黑字；白卡 + Chip / Segmented / Input / Button，价格 Outfit。
  * 版式像外卖平台（D-206）：左一列店、右边这家店的菜单，底部墨色购物车条；订单卡带四段配送进度条，在路上时大字报剩几分钟。
  */
 
@@ -296,11 +296,11 @@ const styles = themed(() =>
     sectionTitle: { fontSize: Type.scale.label.size, fontWeight: '600', color: Romance.sub },
     toBar: { flexGrow: 0, marginTop: Space.inlineLoose },
     toChips: { flexDirection: 'row', alignItems: 'center', gap: Space.inline, paddingHorizontal: Space.screen, paddingBottom: Space.inlineLoose },
-    // 店铺栏：paper 底，选中那家白底 + 左侧 primary 竖条；菜单区白底
+    // 店铺栏：浅灰底，选中那家白底 + 左侧外卖色竖条；菜单区白底
     shopWrap: { flex: 1, flexDirection: 'row', borderTopWidth: Shape.stroke, borderTopColor: Romance.stroke },
-    rail: { width: RAIL, flexGrow: 0, backgroundColor: BASE_PALETTE.bg },
+    rail: { width: RAIL, flexGrow: 0, backgroundColor: BASE_PALETTE.card },
     railItem: { alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, gap: 2 },
-    railItemOn: { backgroundColor: Romance.card },
+    railItemOn: { backgroundColor: BASE_PALETTE.bg },
     railMark: { position: 'absolute', left: 0, top: 12, bottom: 12, width: 3, borderRadius: Shape.radiusTail, backgroundColor: TINT },
     railEmoji: { fontSize: Type.scale.xxl.size },
     railName: { fontSize: Type.scale.caption.size, color: Romance.sub, textAlign: 'center' },
@@ -318,10 +318,10 @@ const styles = themed(() =>
       justifyContent: 'center',
     },
     railBadgeText: { fontFamily: Fonts.labelBold, fontSize: Type.scale.xs.size, color: '#FFFFFF' },
-    menu: { flex: 1, backgroundColor: Romance.card },
+    menu: { flex: 1, backgroundColor: BASE_PALETTE.bg },
     menuBody: { paddingHorizontal: Space.cardX, paddingBottom: 24 },
     shopHead: { flexDirection: 'row', alignItems: 'center', gap: Space.inlineLoose, paddingVertical: 14 },
-    shopEmojiTile: { width: 48, height: 48, borderRadius: Shape.radius, backgroundColor: BASE_PALETTE.bg, alignItems: 'center', justifyContent: 'center' },
+    shopEmojiTile: { width: 48, height: 48, borderRadius: Shape.radius, backgroundColor: BASE_PALETTE.card, alignItems: 'center', justifyContent: 'center' },
     shopEmoji: { fontSize: Type.scale.h2.size },
     shopName: { fontSize: Type.scale.cardTitle.size, fontWeight: '600', color: Romance.ink },
     shopEta: { fontSize: Type.scale.caption.size, color: Romance.sub, marginTop: 2 },

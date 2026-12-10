@@ -1,5 +1,5 @@
-import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
-import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import { Outfit_500Medium } from '@expo-google-fonts/outfit/500Medium';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
 import { Stack, useRouter } from 'expo-router';
 // SDK 56 起 expo-router 不再兼容 @react-navigation/*：主题从它自带的入口拿（D-102）
 import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
@@ -71,8 +71,8 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const hydrated = useHydrated();
-  // 设计系统字体（D-084）：Fredoka 管数字与标签；加载失败也放行（回落系统字体）
-  const [fontsReady, fontError] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold });
+  // 设计系统字体（D-265）：Outfit 管数字与拉丁标签；加载失败也放行（回落系统字体）
+  const [fontsReady, fontError] = useFonts({ Outfit_500Medium, Outfit_600SemiBold });
   const ready = hydrated && (fontsReady || !!fontError);
   // 主题（D-258）与语言（D-066）：水合即应用；切换时 key 重挂载全树让 themed()/t() 生效。壁纸不在这里——桌面自己从 store 读
   const theme = useAppStore((s) => s.theme);

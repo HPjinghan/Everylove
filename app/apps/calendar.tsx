@@ -4,7 +4,7 @@
  * 关系层：自动记录（每一位 TA 的「交换了联系方式」/ 自创角色的「成了朋友」纪念日、一百天、TA 的生日、你的生日、带时间的约定），不用用户动手；条目都带名字、写成已经发生的事（D-110）；
  * 用户层：手动添加日程（考试/面试/出差）——私密（D-113）：只有她让 TA 看过手机、TA 读到过的日程才会触发心跳三段式（lib/heartbeat.ts），没看过的 TA 不知道。
  * 三层圆点：节日 ink / 纪念 primary / 日程 accent，网格下方一行图例（D-110）；选中日 primary 底白字，今天没被选中时描一圈 primary 细边。
- * 月份标题按界面语言本地化（localeOf：October 2026 / 2026年10月 / 2026년 10월），数字用 Fredoka。
+ * 月份标题按界面语言本地化（localeOf：October 2026 / 2026年10月 / 2026년 10월），数字用 Outfit。
  * 详情里来自 outingPlans 的条目右侧是「赴约 ›」，点了直接去现场（D-100 交互改动 7）。
  * 世界层任何年份都有内容（content/calendar.ts，D-110）。v1 边界：不读系统日历（手动添加、数据最小化）。日历只记安排与纪念日（D-090）：TA 经历的事在发生之后进记事本或 X，不作未来日程。
  */
@@ -32,7 +32,7 @@ const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 interface DayMark {
   label: string;
   layer: 'world' | 'relation' | 'user';
-  /** 带时间的条目（约定）：时间单独用 Fredoka 排 */
+  /** 带时间的条目（约定）：时间单独用 Outfit 排 */
   time?: string;
   /** 来自 outingPlans 的条目：右侧「赴约 ›」直达现场 */
   planPlaceId?: string;
@@ -143,7 +143,7 @@ export default function CalendarScreen() {
   const selectedMarks = marksFor(selected);
   const selectedUserEvents = userEvents.filter((e) => e.date === selected);
 
-  // 月份标题：按界面语言本地化（October 2026 / 2026年10月 / 2026년 10월），数字部分单独用 Fredoka 排
+  // 月份标题：按界面语言本地化（October 2026 / 2026年10月 / 2026년 10월），数字部分单独用 Outfit 排
   const monthParts = new Date(ym.y, ym.m, 1)
     .toLocaleDateString(localeOf(), { year: 'numeric', month: 'long' })
     .split(/(\d+)/)
@@ -316,7 +316,7 @@ const styles = themed(() =>
     dayToday: {},
     dayTextToday: { fontFamily: Fonts.labelBold, color: Romance.accent },
     dayText: { fontFamily: Fonts.label, fontSize: Type.scale.sub.size, color: Romance.ink },
-    dayTextSelected: { fontFamily: Fonts.labelBold, color: Romance.card },
+    dayTextSelected: { fontFamily: Fonts.labelBold, color: '#FFFFFF' },
     dotRow: { flexDirection: 'row', gap: 3, height: 6, marginTop: 2 },
     // 三层圆点（D-100）：节日 ink / 纪念 primary / 日程 accent
     dot: { width: 5, height: 5, borderRadius: 3 },

@@ -1,9 +1,9 @@
 /**
- * 底部动作卡与确认卡（D-160 / D-164）：替代系统 Alert / ActionSheet 的纸面样式——遮罩 ink 45%、白卡描边 r6、无阴影。
- * - ActionSheet：长按消息那类「几个动作选一个」：顶部摘要（13 muted）、动作行 15/500 ink（危险动作 accentStrong）、
- *   行间 1.5px 分区线，卡片下方 paper 底「取消」。
- * - ConfirmSheet：「真的要删？」那类二次确认：标题 16/600、说明 13/20 muted、取消 paper 底 / 确认 primary 描边
- *   （与「让 TA 看我的手机」的确认卡同一套，phones.tsx）。
+ * 底部抽屉（D-160 / D-164；D-265 白桃乌龙）：替代系统 Alert / ActionSheet——遮罩 ink 40% 淡入，白色抽屉贴着屏幕底升上来，
+ * 上两角圆、顶上一枚小把手；选择都在拇指够得着的地方做。
+ * - ActionSheet：长按消息那类「几个动作选一个」：顶部摘要（13 muted）、每个动作一块浅灰行 17/500 墨字靠左
+ *   （危险动作 danger 色，当前选中的行尾打勾），最下「取消」。
+ * - ConfirmSheet：「真的要删？」那类二次确认：标题 22/700、说明 15/22 muted、取消 paper / 确认 primary（破坏性 = danger）。
  * - showAlert(title, body?, buttons?)：与 Alert.alert 同签名的全局入口（D-164，全项目不再用系统弹窗）——
  *   没有按钮 = 通知卡（一颗「好」）；一个非取消按钮 = 确认卡；两个以上 = 动作卡；style 'cancel' 的按钮变成 paper「取消」。
  *   宿主 <SheetHost /> 挂在根布局，一次只出一张，连着弹的排队、上一张淡出后再出。
@@ -11,13 +11,12 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, useAnimatedValue, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Card, Divider } from '@/components/card';
 import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Space, Type } from '@/constants/design';
+import { Elevation, Shape, Space, Type } from '@/constants/design';
 import { Romance, themed, withAlpha } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
@@ -31,11 +30,24 @@ export interface SheetAction {
   selected?: boolean;
 }
 
-function Overlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+/** 抽屉升起的距离与时长：遮罩由 Modal 淡入，抽屉自己从下面升 24 */
+const RISE = { from: 24, ms: 220 };
+
+/** 遮罩 + 贴底的白色抽屉：把手、内容、底部安全区 */
+function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const y = useAnimatedValue(RISE.from);
+  useEffect(() => {
+    Animated.timing(y, { toValue: 0, duration: RISE.ms, useNativeDriver: true }).start();
+  }, [y]);
   return (
-    <Pressable style={[styles.overlay, { paddingBottom: insets.bottom + Space.screen }]} onPress={onClose}>
-      <Pressable onPress={() => {}}>{children}</Pressable>
+    <Pressable style={styles.overlay} onPress={onClose}>
+      <Animated.View style={{ transform: [{ translateY: y }] }}>
+        <Pressable onPress={() => {}} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+          <View style={styles.grabber} />
+          {children}
+        </Pressable>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -46,6 +58,15 @@ function Body({ text, style }: { text: string; style?: object }) {
     <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollInner} bounces={false}>
       <Text style={[styles.confirmBody, style]}>{text}</Text>
     </ScrollView>
+  );
+}
+
+/** 自己放内容的底部抽屉（口味选择、时间选择这类）：同一张白色抽屉，里面的东西调用方给 */
+export function BottomSheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Sheet onClose={onClose}>{children}</Sheet>
+    </Modal>
   );
 }
 
@@ -68,40 +89,36 @@ export function ActionSheet({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Overlay onClose={onClose}>
-        <Card padded={false}>
-          {title || body ? (
-            <>
-              <View style={styles.head}>
-                {title ? (
-                  <Text style={body ? styles.confirmTitle : styles.title} numberOfLines={2}>
-                    {title}
-                  </Text>
-                ) : null}
-                {body ? <Body text={body} style={styles.headBody} /> : null}
-              </View>
-              <Divider />
-            </>
-          ) : null}
+      <Sheet onClose={onClose}>
+        {title || body ? (
+          <View style={styles.head}>
+            {title ? (
+              <Text style={body ? styles.confirmTitle : styles.title} numberOfLines={2}>
+                {title}
+              </Text>
+            ) : null}
+            {body ? <Body text={body} style={styles.headBody} /> : null}
+          </View>
+        ) : null}
+        <View style={styles.rows}>
           {actions.map((a, i) => (
-            <View key={`${i}-${a.label}`}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  a.onPress();
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.row, a.leading ? styles.rowLeading : null, pressed && styles.rowPressed]}>
-                {a.leading}
-                <Text style={[styles.rowText, a.leading ? styles.rowTextLeading : null, a.destructive && styles.rowDanger]}>{a.label}</Text>
-                {a.selected ? <IconSymbol name="checkmark" size={16} color={Romance.accent} /> : null}
-              </Pressable>
-            </View>
+            <Pressable
+              key={`${i}-${a.label}`}
+              onPress={() => {
+                onClose();
+                a.onPress();
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !!a.selected }}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+              {a.leading}
+              <Text style={[styles.rowText, a.destructive && styles.rowDanger]} numberOfLines={2}>{a.label}</Text>
+              {a.selected ? <IconSymbol name="checkmark" size={16} color={Romance.accent} /> : null}
+            </Pressable>
           ))}
-        </Card>
-        <Button label={cancelLabel ?? t('取消')} variant="paper" size="md" style={styles.cancel} onPress={onClose} />
-      </Overlay>
+        </View>
+        <Button label={cancelLabel ?? t('取消')} variant="outline" size="lg" style={styles.cancel} onPress={onClose} />
+      </Sheet>
     </Modal>
   );
 }
@@ -128,25 +145,23 @@ export function ConfirmSheet({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Overlay onClose={onClose}>
-        <Card padded={false} style={styles.confirm}>
-          <Text style={styles.confirmTitle}>{title}</Text>
-          {body ? <Body text={body} /> : null}
-          <View style={styles.confirmActions}>
-            <Button label={cancelLabel ?? t('取消')} variant="paper" size="md" style={styles.flex} onPress={onClose} />
-            <Button
-              label={confirmLabel}
-              variant={destructive ? 'danger' : 'primary'}
-              size="md"
-              style={styles.flex}
-              onPress={() => {
-                onClose();
-                onConfirm();
-              }}
-            />
-          </View>
-        </Card>
-      </Overlay>
+      <Sheet onClose={onClose}>
+        <Text style={styles.confirmTitle}>{title}</Text>
+        {body ? <Body text={body} /> : null}
+        <View style={styles.confirmActions}>
+          <Button label={cancelLabel ?? t('取消')} variant="paper" size="lg" style={styles.flex} onPress={onClose} />
+          <Button
+            label={confirmLabel}
+            variant={destructive ? 'danger' : 'primary'}
+            size="lg"
+            style={styles.flex}
+            onPress={() => {
+              onClose();
+              onConfirm();
+            }}
+          />
+        </View>
+      </Sheet>
     </Modal>
   );
 }
@@ -167,15 +182,13 @@ function NoticeSheet({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Overlay onClose={onClose}>
-        <Card padded={false} style={styles.confirm}>
-          <Text style={styles.confirmTitle}>{title}</Text>
-          {body ? <Body text={body} /> : null}
-          <View style={styles.confirmActions}>
-            <Button label={label} variant="primary" size="md" style={styles.flex} onPress={onClose} />
-          </View>
-        </Card>
-      </Overlay>
+      <Sheet onClose={onClose}>
+        <Text style={styles.confirmTitle}>{title}</Text>
+        {body ? <Body text={body} /> : null}
+        <View style={styles.confirmActions}>
+          <Button label={label} variant="primary" size="lg" style={styles.flex} onPress={onClose} />
+        </View>
+      </Sheet>
     </Modal>
   );
 }
@@ -272,25 +285,47 @@ const styles = themed(() =>
     overlay: {
       flex: 1,
       justifyContent: 'flex-end',
-      paddingHorizontal: Space.screen,
-      backgroundColor: withAlpha(Romance.ink, 0.45),
+      backgroundColor: withAlpha(Romance.ink, 0.4),
     },
-    head: { paddingVertical: Space.cardY, paddingHorizontal: 16, gap: 4 },
+    sheet: {
+      backgroundColor: Romance.bg,
+      borderTopLeftRadius: Shape.radiusSheet,
+      borderTopRightRadius: Shape.radiusSheet,
+      paddingHorizontal: Space.screen,
+      paddingTop: 10,
+      ...Elevation.high,
+    },
+    grabber: {
+      alignSelf: 'center',
+      width: 36,
+      height: 4,
+      borderRadius: Shape.radiusPill,
+      backgroundColor: Romance.stroke,
+      marginBottom: 18,
+    },
+    head: { gap: 4, marginBottom: 14 },
     title: { fontSize: Type.scale.label.size, lineHeight: 18, color: Romance.sub },
     headBody: { marginTop: 0 },
-    row: { paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center' },
-    rowLeading: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
-    rowTextLeading: { flex: 1 },
-    rowPressed: { backgroundColor: Romance.bg },
-    rowText: { fontSize: Type.scale.body.size, fontWeight: '500', color: Romance.ink },
+    rows: { gap: Space.inline },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 54,
+      paddingVertical: 10,
+      paddingHorizontal: 18,
+      borderRadius: Shape.radius,
+      backgroundColor: Romance.card,
+    },
+    rowPressed: { opacity: 0.6 },
+    rowText: { flex: 1, fontSize: Type.scale.body.size, fontWeight: '500', color: Romance.ink },
     rowDanger: { color: Romance.danger },
-    cancel: { marginTop: Space.inlineLoose },
-    confirm: { padding: 16 },
-    confirmTitle: { fontSize: Type.scale.md.size, fontWeight: '600', color: Romance.ink },
-    bodyScroll: { maxHeight: 260 },
+    cancel: { marginTop: 12 },
+    confirmTitle: { fontSize: Type.scale.xxl.size, lineHeight: 28, fontWeight: '700', color: Romance.ink },
+    bodyScroll: { maxHeight: 280 },
     bodyScrollInner: { flexGrow: 0 },
-    confirmBody: { fontSize: Type.scale.label.size, lineHeight: 20, color: Romance.sub, marginTop: 8 },
-    confirmActions: { flexDirection: 'row', gap: Space.inlineLoose, marginTop: 16 },
+    confirmBody: { fontSize: Type.scale.sub.size, lineHeight: 22, color: Romance.sub, marginTop: 8 },
+    confirmActions: { flexDirection: 'row', gap: Space.inlineLoose, marginTop: 22 },
     flex: { flex: 1 },
   })
 );

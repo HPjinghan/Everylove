@@ -262,7 +262,7 @@ const styles = themed(() =>
     screen: { flex: 1, backgroundColor: Romance.bg },
     top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 12, gap: Space.inline },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: Space.inline },
-    // 图标图块 / 输入框：白底 r6，无描边
+    // 图标图块 / 输入框：浅灰块，无描边
     iconBtn: {
       width: 40,
       height: 40,
@@ -292,7 +292,7 @@ const styles = themed(() =>
       bottom: 0,
       padding: 12,
       gap: Space.inlineLoose,
-      backgroundColor: Romance.card,
+      backgroundColor: Romance.bg,
       borderTopWidth: Shape.stroke,
       borderTopColor: Romance.stroke,
     },
