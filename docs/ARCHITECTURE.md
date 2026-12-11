@@ -113,7 +113,7 @@ export async function sendRedPacket(bondId, amount, note, ui) { /* sendCard + �
 2. **界面只调 `lib/chat.ts` 与 `features/*` 的 send 函数**，不 import 引擎、记忆、约定识别、`core/*`（消息构造 / 等待 / 错误一句话 / 卡片渲染 / AI 有没有路都从 `lib/chat` 拿；补投只调 `runJobs`，D-187）。
 3. **新行为挂扩展点，不改管线**：`core/turn.ts` 加分支要在本文 §3 更新流程图并入档。
 4. **模型看得见的字**：全在 `content/prompts/` 目录，一用途一文件，一段只属于一个用途（一般对话与外出各自一份、立绘与拍照各自一份，不在段里按模式切换）；玩法自己的一句话提示语（卡片进上下文的那句、发出时的舞台提示）随玩法文件。
-5. **改到模型看到的字，快照必红**：`npm test` 是改 prompt 的第一道验收；只在确认 diff 是你想要的之后更新快照。
+5. **改到模型看到的字，快照必红**：`npm test` 是改 prompt 的第一道验收；只在确认 diff 是你想要的之后更新快照。动的是排法（哪一段放哪、历史怎么给）、回复格式、模型或思考档时，快照不够——改之前、改之后各跑一遍题库（§7，D-276）。
 6. **配置错误要响**：底座没启动就调用会抛「底座未启动」，不会静默空转。
 
 ## 7. 测试
@@ -122,7 +122,10 @@ export async function sendRedPacket(bondId, amount, note, ui) { /* sendCard + �
 npm test              # vitest run：prompt 快照（对话 14 份 + 任务类 26 份）、回合管线（假供应商 + 真 store）、引擎工具函数
 npm run typecheck     # tsc --noEmit
 npm run lint          # expo lint
+npm run eval:chat     # 题库（D-276）：真的去问模型，花真钱，不进 npm test；要 .env.local 里的网关 key
 ```
+
+题库在 `evals/chat/`：`fixture.ts` 一段钉死的羁绊与「此刻」、`cases.ts` 题与判得准的答案、`score.ts` 判分（`tests/eval-score.test.ts` 管着它）、`chat.eval.ts` 跑法——经 `generateReply` 走真的分段装配、真的供应商、真的拆气泡。常用：`EVAL_RUNS=10 EVAL_LABEL=名字 npm run eval:chat`（报告写到 `evals/out/chat-名字.md`）、`EVAL_ONLY=date,s-en` 只跑几类 / 几题、`EVAL_COST=0` 不量成本、`EVAL_DUMP=1` 另存发给模型的原文、`EVAL_RESCORE=名字` 不调模型按现在的判分重判旧结果。加题 = `cases.ts` 加一行；答案只写判得准的词，判不准的留给人读。
 
 `tests/setup.ts` 把 react-native / expo-* 换成最小桩，所以底座与玩法能在 node 里跑；界面组件不在测试范围。
 

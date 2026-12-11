@@ -50,3 +50,6 @@ design/Everylove Design System.html
 
 # supabase CLI 本机缓存
 supabase/.temp/
+
+# 题库的报告（每次跑出来的原话，D-276）
+evals/out/

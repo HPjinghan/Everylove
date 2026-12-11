@@ -10,6 +10,7 @@
     "lint": "expo lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "eval:chat": "vitest run --config evals/vitest.config.ts",
     "gen-image": "node ./scripts/gen-image.mjs",
     "gen-image:web": "node ./scripts/gen-image-server.mjs",
     "eleven-voices": "node ./scripts/eleven-voices.mjs",
