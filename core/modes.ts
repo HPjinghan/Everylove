@@ -40,6 +40,11 @@ export interface ConversationMode {
   billing?: Billing;
   /** 实时（通话）：延迟优先，供应商不开思考（D-232） */
   realtime?: boolean;
+  /**
+   * 整段聊天作为一条消息给模型、回复写进 JSON 的 text 字段（D-277，打字聊天）：系统 prompt 里不放逐轮在变的，聊天记录吃得到缓存。
+   * 不写 = 历史按轮给、回复就是正文（通话要边出字边合成，外出与回帖有自己的格式）
+   */
+  transcript?: boolean;
   /** 按说话人分行（D-254 外出）：回复按「名字：」「旁白：」「纸条：」分段，每段一条，不再按句拆 */
   speakerLines?: boolean;
 }

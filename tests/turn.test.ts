@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/features';
 
 import { chatProviders, type ChatRequest } from '@/core/providers';
-import { BURST, landReply, resendTurn, sendCard, sendText, turnHooks } from '@/core/turn';
+import { BURST, landReply, resendTurn, respond, sendCard, sendText, turnHooks } from '@/core/turn';
 import { HEART_FALLBACK, HEART_FULL, heartPaceOf } from '@/lib/bond';
 import { herShareTier } from '@/lib/her-share';
 import { passcodeWillingToday } from '@/lib/phone';
@@ -53,6 +53,13 @@ beforeEach(() => {
 
 const noPace = { pace: 'none' as const };
 
+/** 打字聊天（D-277）：整段聊天是一条消息——记录里她的那几行 */
+const herLines = (req: ChatRequest | null) =>
+  (req?.turns[0]?.content ?? '')
+    .split('\n')
+    .filter((l) => /^\[\d+\] Her: /.test(l))
+    .map((l) => l.replace(/^\[\d+\] Her: /, ''));
+
 describe('亲密会话', () => {
   it('她的话落会话 +XP；TA 的话按空行拆两条；暗号剥掉并解锁手机', async () => {
     const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
@@ -76,7 +83,8 @@ describe('亲密会话', () => {
     const willing = passcodeWillingToday(bond.phoneCode!, 1, herShareTier(findCharacter(bond.characterId)!), Date.now());
     expect(lastReq?.system.includes(`Your phone passcode is ${bond.phoneCode}`)).toBe(willing);
     expect(lastReq?.system).toContain('[Your phone]');
-    expect(lastReq?.turns.at(-1)).toEqual({ role: 'user', content: '你的手机密码多少呀' });
+    expect(lastReq?.turns.length).toBe(1);
+    expect(herLines(lastReq).at(-1)).toBe('你的手机密码多少呀');
     expect(lastReq?.kind).toBe('reply');
   });
 
@@ -103,9 +111,8 @@ describe('亲密会话', () => {
     expect(bond().messages.find((m) => m.id === hers.id)!.failed).toBeUndefined();
     expect(bond().messages.at(-1)!.text).toBe('在的');
     expect(bond().affinity).toBe(xp + 5);
-    const users = lastReq!.turns.filter((x) => x.role === 'user');
-    expect(users.at(-1)!.content).toBe('在吗');
-    expect(users.filter((x) => x.content.includes('在吗')).length).toBe(1);
+    expect(herLines(lastReq).at(-1)).toBe('在吗');
+    expect(herLines(lastReq).filter((x) => x.includes('在吗')).length).toBe(1);
   });
 
   it('同一段会话串行（D-169）：TA 在回的时候她连发两条 → 等这轮落完合成一轮一起回，历史不重复', async () => {
@@ -128,8 +135,10 @@ describe('亲密会话', () => {
     expect(r3.reply?.texts).toEqual(['回 2']);
     // 只调了两次模型：第一轮她的第一句；第二轮她后两句合成一条
     expect(reqs.length).toBe(2);
-    expect(reqs[1].turns.at(-1)).toEqual({ role: 'user', content: '第二句\n第三句' });
-    expect(reqs[1].turns.filter((x) => x.role === 'user' && x.content.includes('第二句')).length).toBe(1);
+    expect(herLines(reqs[1]).slice(-2)).toEqual(['第二句', '第三句']);
+    expect(herLines(reqs[1]).filter((x) => x.includes('第二句')).length).toBe(1);
+    // 两条一起回
+    expect(reqs[1].turns[0].content).toMatch(/Reply to \[\d+\]–\[\d+\]/);
     // 屏上顺序：她三句都先在，TA 的两条在后
     const tail = useAppStore.getState().bonds.find((b) => b.id === bondId)!.messages.slice(-5).map((m) => m.text);
     expect(tail).toEqual(['第一句', '第二句', '第三句', '回 1', '回 2']);
@@ -158,8 +167,8 @@ describe('亲密会话', () => {
         await vi.advanceTimersByTimeAsync(20_000);
         const [r1, r2] = await Promise.all([p1, p2]);
         expect(reqs.length).toBe(1);
-        expect(reqs[0].turns.at(-1)).toEqual({ role: 'user', content: '第一句\n第二句' });
-        expect(reqs[0].turns.filter((x) => x.role === 'user' && x.content.includes('第一句')).length).toBe(1);
+        expect(herLines(reqs[0]).slice(-2)).toEqual(['第一句', '第二句']);
+        expect(herLines(reqs[0]).filter((x) => x.includes('第一句')).length).toBe(1);
         expect(r1.reply?.texts).toEqual(['回 1']);
         expect(r2.reply?.texts).toEqual(['回 1']);
         expect(useAppStore.getState().bonds.find((b) => b.id === bondId)!.messages.slice(-3).map((m) => m.text)).toEqual(['第一句', '第二句', '回 1']);
@@ -182,7 +191,7 @@ describe('亲密会话', () => {
         await vi.advanceTimersByTimeAsync(20_000);
         await Promise.all([p1, p2]);
         expect(reqs.length).toBe(1);
-        expect(reqs[0].turns.at(-1)?.content).toBe('今天好累\n主管又改需求');
+        expect(herLines(reqs[0]).slice(-2)).toEqual(['今天好累', '主管又改需求']);
 
         composing = true;
         const p3 = sendText(scope, '你在吗', { ui });
@@ -191,7 +200,7 @@ describe('亲密会话', () => {
         await vi.advanceTimersByTimeAsync(20_000);
         await p3;
         expect(reqs.length).toBe(2);
-        expect(reqs[1].turns.at(-1)?.content).toBe('你在吗');
+        expect(herLines(reqs[1]).at(-1)).toBe('你在吗');
       } finally {
         vi.useRealTimers();
       }
@@ -207,14 +216,29 @@ describe('亲密会话', () => {
         await vi.advanceTimersByTimeAsync(20_000);
         await Promise.all([p1, p2]);
         expect(reqs.length).toBe(1);
-        const turns = reqs[0].turns;
-        expect(turns.at(-1)?.content.endsWith('(she shared a location)\n我到了')).toBe(true);
+        const sent = reqs[0].turns[0].content;
+        // 卡片的提示不是她打的字：不带编号、排在这一轮的上下文后面；她那句是记录的最后一行
+        expect(herLines(reqs[0]).at(-1)).toBe('我到了');
+        expect(sent).toContain('\n(she shared a location)\nReply to [');
         // 她那句「我到了」只出现一次（历史里的那条去掉了）
-        expect(turns.map((x) => x.content).join('\n').split('我到了').length - 1).toBe(1);
+        expect(sent.split('我到了').length - 1).toBe(1);
+        // 卡片本身留在历史里，带编号
+        expect(sent).toMatch(/\[\d+\] Her: .*街角咖啡馆.*\n\[\d+\] Her: 我到了\n/);
       } finally {
         vi.useRealTimers();
       }
     });
+  });
+
+  it('她自己打的英文括号句是她的话，不是舞台提示；TA 主动（没有她的话）才写「现在发什么」（D-277）', async () => {
+    const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
+    const scope = { mode: 'bonded' as const, bondId };
+    await sendText(scope, '(sigh)', { ui: noPace });
+    expect(herLines(lastReq).at(-1)).toBe('(sigh)');
+    expect(lastReq?.turns[0].content).toMatch(/Reply to \[\d+\] — JSON/);
+    await respond(scope, '(You waited a long time; she never came.)', { pace: 'none' });
+    expect(herLines(lastReq).some((l) => l.includes('You waited'))).toBe(false);
+    expect(lastReq?.turns[0].content).toContain('\n(You waited a long time; she never came.)\nWrite what you send her now — JSON');
   });
 
   it('暗面路由绕过模型：不调供应商，回温柔模式', async () => {
@@ -226,13 +250,20 @@ describe('亲密会话', () => {
   });
 });
 
-describe('这一轮的上下文放哪（D-275）', () => {
-  it('聊天与外出一样：都在系统 prompt 的最后，消息里只有历史和她的话', async () => {
+describe('这一轮的上下文放哪（D-275 / D-277）', () => {
+  it('打字聊天：系统 prompt 里没有逐轮在变的，「这一轮」跟在聊天记录后面；外出照旧在系统 prompt 的最后', async () => {
     const bondId = useAppStore.getState().createBond({ characterId: 'shen-zhiyan', name: '沈之言', nickname: '小满' });
     await sendText({ mode: 'bonded', bondId }, '在吗', { ui: noPace });
-    expect(lastReq?.system).toContain('[Now]');
-    expect(lastReq?.turns.at(-1)).toEqual({ role: 'user', content: '在吗' });
+    expect(lastReq?.system).not.toMatch(/^\[Now\] /m);
     expect(lastReq?.system.startsWith(lastReq!.cachePrefix!)).toBe(true);
+    const sent = lastReq!.turns[0];
+    expect(lastReq?.turns.length).toBe(1);
+    expect(sent.content).toMatch(/\[\d+\] Her: 在吗\n\n[\s\S]*\[Now\][\s\S]*\nReply to \[\d+\] — JSON: /);
+    // 历史（TA 的开场白）分在前面的块里，最后一块历史打缓存断点；这一轮的那块不打
+    expect(sent.parts!.map((p) => p.text).join('')).toBe(sent.content);
+    expect(sent.parts!.at(-2)?.cache).toBe(true);
+    expect(sent.parts!.at(-1)?.cache).toBeUndefined();
+    expect(sent.parts!.at(-1)?.text).toContain('[Now]');
 
     useAppStore.getState().startOuting('cafe', { cast: ['shen-zhiyan'], kind: 'date' });
     nextReply = '（抬头）来了。';
@@ -313,8 +344,9 @@ describe('初识试聊', () => {
     const texts = chat.messages.map((m) => m.text);
     expect(texts.some((t) => t.includes('好奇'))).toBe(false);
     expect(texts.indexOf('嗯，我在。')).toBeLessThan(texts.length - 1);
-    // 第几句话逐轮在变：排在系统 prompt 最后那块
-    expect(lastReq?.system).toContain('[Right now] You two just matched on a dating app');
+    // 第几句话逐轮在变：跟在聊天记录后面，不在系统 prompt 里（D-277）
+    expect(lastReq?.turns[0].content).toContain('[Right now] You two just matched on a dating app');
+    expect(lastReq?.system).not.toContain('[Right now]');
     expect(lastReq?.system).toContain('[How curious this line made you]');
     expect(lastReq?.system).not.toContain('[What you remember]');
   });

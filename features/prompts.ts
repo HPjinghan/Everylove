@@ -6,7 +6,8 @@
  * 记事本（note）只共用羁绊层的人设 / 台词样本 / 记忆 / 秘密，不带她的资料卡与聊天规则（D-098）。
  * 稳定段标 `stable: true`（D-175）：装配时稳定段按序在前、动态段在后，供应商拿稳定段作缓存前缀（tests/prompts.test.ts 快照锁定）。
  * 只在某些情况出现的段用 when（D-189：外出陌生人没有记忆 / 秘密 / 身边的人），不注册 -outing 影子段。
- * 逐轮在变的段标 `turn: true`（D-275：此刻几点、按她这句话捞出来的最近的日子、第几句、这里的规矩里的计数）——排在系统 prompt 最后。
+ * 逐轮在变的段标 `turn: true`（D-275：此刻几点、按她这句话捞出来的最近的日子、第几句、这里的规矩里的计数）——自成一块排在最后；
+ * 打字聊天里这一块不在系统 prompt 里，跟在聊天记录后面（D-277）。日子上的事（第几天、她的生日）都跟着【现在】放在这一块。
  * 不标的动态段要慢变（几轮到一天才变一次）。
  */
 
@@ -57,6 +58,7 @@ import {
   stageLine,
   whereYouAreLines,
   TALK_MANNER,
+  TRANSCRIPT_RULES,
   userProfileBlock,
   warmthLine,
   outingNarratorLines,
@@ -70,6 +72,7 @@ import {
   sceneWhereLine,
 } from '@/content/prompts';
 import { dateKey } from '@/content/calendar';
+import { modes } from '@/core/modes';
 import { ORDER, promptSections, type PromptMode } from '@/core/prompt';
 import { levelOf } from '@/lib/bond';
 import type { EngineContext } from '@/lib/types';
@@ -123,9 +126,17 @@ promptSections.register({ name: 'voice-bonded', stable: true, modes: BONDED_FAMI
 promptSections.register({ name: 'voice-outing', stable: true, modes: OUTING, order: ORDER.voice, lines: (ctx, env) => outingVoiceBlock(ctx, env.now) });
 
 /* ── 时间与此刻 ── */
-promptSections.register({ name: 'now', turn: true, modes: [...BONDED_FAMILY, 'outing'], order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
+// 此刻 + 认识第几天：日子上的事放在一起（聊天 / 通话 / 外出熟人带第几天；写记事本、陌生人不带）
+promptSections.register({
+  name: 'now',
+  turn: true,
+  modes: [...BONDED_FAMILY, 'outing'],
+  order: ORDER.now,
+  lines: (ctx, env) => [nowLine(env.now, env.mode !== 'note' && notStranger(ctx) ? stageLine(ctx, env.now) : undefined)],
+});
 promptSections.register({ name: 'time-rules', stable: true, modes: BONDED_CHAT, order: ORDER.timeRules, lines: () => BONDED_TIME_RULES });
-promptSections.register({ name: 'birthday', modes: BONDED_CHAT, order: ORDER.birthday, lines: (ctx, env) => birthdayLine(ctx, env.now) });
+// 她的生日：跟在【现在】下面（同是日子上的事）
+promptSections.register({ name: 'birthday', turn: true, modes: BONDED_CHAT, order: ORDER.birthday, lines: (ctx, env) => birthdayLine(ctx, env.now) });
 promptSections.register({ name: 'outing-moment', modes: OUTING, order: ORDER.moment, lines: (ctx) => [outingMomentLine(ctx)] });
 
 /* ── 她是谁（初识只给资料卡；陌生人偶遇只给边界，D-035/D-040） ── */
@@ -145,7 +156,7 @@ promptSections.register({ name: 'encounters', stable: true, modes: ['square', 'o
 promptSections.register({ name: 'square-situation', turn: true, modes: SQUARE, order: ORDER.situation, lines: (ctx) => squareSituationLines(ctx) });
 
 /* ── 记忆与秘密（只在羁绊层，商业承重墙；陌生人偶遇没有） ── */
-promptSections.register({ name: 'memory', modes: [...BONDED_FAMILY, 'post', 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx) => memoryBlockFor(ctx.bond?.memory) });
+promptSections.register({ name: 'memory', modes: [...BONDED_FAMILY, 'post', 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx, env) => memoryBlockFor(ctx.bond?.memory, env.now) });
 // 想起更早的事（D-269）：事件簿里按她这句话捞到的，逐轮在变
 promptSections.register({ name: 'memory-recall', turn: true, modes: [...BONDED_CHAT, 'outing'], when: notStranger, order: ORDER.memory, lines: (ctx) => memoryRecallLines(ctx) });
 promptSections.register({
@@ -168,13 +179,6 @@ promptSections.register({
   when: notStranger,
   order: { default: ORDER.initiative, outing: ORDER.outingInitiative },
   lines: (ctx) => initiativeLine(ctx.character),
-});
-promptSections.register({
-  name: 'stage',
-  modes: [...BONDED_CHAT, 'outing'],
-  when: notStranger,
-  order: { default: ORDER.stage, outing: ORDER.outingStage },
-  lines: (ctx, env) => [stageLine(ctx, env.now)],
 });
 // 温度（D-126）：疏远 / 久别归来时多一句口吻；热络 / 平常不加字
 promptSections.register({
@@ -202,6 +206,15 @@ promptSections.register({ name: 'output-outing', stable: true, modes: OUTING, or
 promptSections.register({ name: 'output-post', stable: true, modes: POST, order: ORDER.output, lines: () => POST_OUTPUT_FORMAT });
 promptSections.register({ name: 'length-square', stable: true, modes: SQUARE, order: ORDER.length, lines: () => [SQUARE_LENGTH] });
 promptSections.register({ name: 'length-bonded', stable: true, modes: ['bonded'], order: ORDER.length, lines: () => BONDED_LENGTH });
+// 打字聊天怎么到 TA 手上、怎么回（D-277）：稳定段的最后；哪些模式走这套排法由模式自己声明（transcript）
+promptSections.register({
+  name: 'wire-chat',
+  stable: true,
+  modes: ['square', 'bonded'],
+  when: (ctx) => !!modes.get(ctx.mode)?.transcript,
+  order: ORDER.length + 5,
+  lines: () => TRANSCRIPT_RULES,
+});
 
 /* ── 外出的规矩、旁白与纸条（D-254）：一人场接在外出的写法后面；多人场是主持人的一整套 ── */
 promptSections.register({ name: 'outing-rules', turn: true, modes: OUTING, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing) });

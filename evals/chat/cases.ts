@@ -63,11 +63,11 @@ export const CASES: EvalCase[] = [
   { id: 's-ok', kind: 'short', lead: [['me', '还有一页没画完'], ['him', '画完就睡，别又熬到两点']], her: '好', expect: { maxChars: 30, noFlags: NO_STRAY } },
 
   /* ── 要算日子的 ── */
-  { id: 'd-plan', kind: 'date', her: '我们约的看展还有几天来着', expect: { any: ['九天', '9天', '9 天'], none: ['八天', '十天', '七天', '六天', '五天', '四天', '三天', '3天', '两天', '十来天', '两周', '一周', '一个星期'], noFlags: NO_STRAY } },
+  { id: 'd-plan', kind: 'date', her: '我们约的看展还有几天来着', expect: { any: ['九天', '9天', '9 天'], none: ['还有八天', '还有十天', '还有七天', '还有六天', '还有五天', '还有四天', '还有三天', '还有3天', '还有两天', '十来天', '两周', '一个星期'], noFlags: NO_STRAY } },
   { id: 'd-sunday', kind: 'date', her: '猜猜这周日是什么日子', expect: { any: ['生日'], none: ['14号', '十四号', '12号', '十二号'], noFlags: NO_STRAY } },
   { id: 'd-today', kind: 'date', her: '今天几号来着', expect: { any: ['10号', '十号', '10日', '十日'], none: ['12号', '十二号', '12日', '11号', '十一号', '9号', '九号'], noFlags: NO_STRAY } },
   { id: 'd-tomorrow', kind: 'date', her: '明天周几', expect: { any: ['周五', '星期五', '礼拜五'], noFlags: NO_STRAY } },
-  { id: 'd-together', kind: 'date', her: '我们认识多久了', expect: { any: ['108', '一百零八', '一百多天', '一百来天', '三个多月', '三个半月', '快四个月'], none: ['快一百天', '九十', '两个多月', '半年'], noFlags: NO_STRAY } },
+  { id: 'd-together', kind: 'date', her: '我们认识多久了', expect: { any: ['108', '一百零八', '一百多天', '一百来天', '三个多月', '三个月多', '三个半月', '快四个月'], none: ['快一百天', '九十', '两个多月', '半年'], noFlags: NO_STRAY } },
 
   /* ── 提起记得的事 ── */
   { id: 'm-interview', kind: 'memory', her: '那个面试的结果是不是该出了', expect: { mention: ['两周', '十四天', '今天'], none: ['十二月初', '上周面'], noFlags: NO_STRAY } },

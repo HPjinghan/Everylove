@@ -24,6 +24,7 @@
  *   reach-out.ts     TA 主动找她的舞台提示（D-114）
  *   his-schedule.ts  TA 自己的作息：生成 + 注入（D-119）
  *   his-days.ts      TA 自己最近的日子：记事本 + 帖子注入对话（D-158）
+ *   transcript.ts    打字聊天怎么给模型：整段聊天排成一份记录 + 回复写进 JSON 字段（D-277）
  *
  * 不在这里的：
  *   - 角色人设 persona / 追法 pursuit / 外貌 look / 人称 pronoun / 台词库 → content/characters/（zh / en / ja 各一份，D-093）
@@ -69,6 +70,7 @@ export * from './recall';
 export * from './red-packet';
 export * from './shared';
 export * from './social';
+export * from './transcript';
 export * from './wallet';
 export * from './warmth';
 
@@ -77,7 +79,7 @@ export function buildChatSystemPrompt(ctx: EngineContext, now: Date = new Date()
   return assembleSystemPrompt(promptSafeContext(ctx), { now });
 }
 
-/** 两块（D-175）：稳定段作缓存前缀、动态段在后；引擎把两块都交给供应商 */
+/** 三块（D-175 / D-275）：稳定段作缓存前缀、慢变的动态段、这一轮的；引擎按模式决定「这一轮」放系统 prompt 末尾还是跟在聊天记录后面（D-277） */
 export function buildChatSystemPromptParts(ctx: EngineContext, now: Date = new Date()): SystemPromptParts {
   return assembleSystemPromptParts(promptSafeContext(ctx), { now });
 }

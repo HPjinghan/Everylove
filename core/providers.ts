@@ -12,7 +12,14 @@ import { estimateTokens, GenerationBlockedError, generationBlocked, reportUsage,
 import { t } from '@/lib/i18n';
 import { proxyAvailable, proxyReadySync } from '@/lib/proxy';
 
-export type ChatTurn = { role: 'user' | 'assistant'; content: string };
+/** 一条消息里的一块（D-277）：cache = 到这一块为止作 prompt 缓存的断点（供应商支持才有用） */
+export interface ChatPart {
+  text: string;
+  cache?: boolean;
+}
+
+/** content 是整条的文字；parts 是同一段字分成的几块（接起来 = content），给能按块缓存的供应商用，别家只看 content */
+export type ChatTurn = { role: 'user' | 'assistant'; content: string; parts?: ChatPart[] };
 
 export interface ChatRequest {
   system: string;

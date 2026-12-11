@@ -166,6 +166,7 @@ export async function runTurn(scope: TurnScope, userText: string, ui: TurnUi = {
   let first: TurnResult = { reply: null };
   try {
     let text = userText;
+    let pieces: TurnPiece[] = [{ text: userText, msgId: meta.msgId }];
     let ids = msgIds;
     let exclude = meta.exclude ? msgIds : [];
     let lastUi = ui;
@@ -177,13 +178,14 @@ export async function runTurn(scope: TurnScope, userText: string, ui: TurnUi = {
       if (burst.length) {
         const burstIds = burst.flatMap((j) => j.msgIds);
         text = [userText, ...burst.map((j) => j.userText)].join('\n');
+        pieces = [pieces[0], ...burst.map(pieceOf)];
         ids = [...msgIds, ...burstIds];
         // 并进来的几条都已在会话里：从历史里去掉免得重复；第一条是她的原话（不是卡片的舞台提示）时也去掉
         exclude = [...(meta.exclude || isOwnWords(scope, meta.msgId, userText) ? msgIds : []), ...burstIds];
         lastUi = burst[burst.length - 1].ui;
       }
     }
-    first = await runOne(scope, text, lastUi, !!meta.her, ids, exclude, meta.billing, waitedMs);
+    first = await runOne(scope, text, lastUi, !!meta.her, ids, exclude, meta.billing, waitedMs, pieces);
     await drainPending(scope, pending);
     return first;
   } finally {
@@ -214,10 +216,20 @@ async function gatherBurst(pending: TurnJob[], into: TurnJob[], ui: TurnUi): Pro
 
 /** 这一轮送进去的字是不是会话里那条消息自己的话（卡片送进去的是舞台提示，卡片本身留在历史里） */
 function isOwnWords(scope: TurnScope, msgId: string | undefined, userText: string): boolean {
+  return ownWordsIn(modeOf(scope).context(scope, '')?.history ?? [], msgId, userText);
+}
+function ownWordsIn(history: ChatMessage[], msgId: string | undefined, userText: string): boolean {
   if (!msgId) return false;
-  const m = modeOf(scope).context(scope, '')?.history.find((x) => x.id === msgId);
+  const m = history.find((x) => x.id === msgId);
   return !!m && (m.text === userText || messageContextText(m) === userText);
 }
+
+/** 并成一轮的每一段：送进去的字 + 它对应会话里的哪条消息 */
+interface TurnPiece {
+  text: string;
+  msgId?: string;
+}
+const pieceOf = (j: TurnJob): TurnPiece => ({ text: j.userText, msgId: j.msgIds[0] });
 
 /** 把这轮期间攒下的排队项跑完：她连发的合成一轮、后台落消息的单独落、舞台提示单独一轮 */
 async function drainPending(scope: TurnScope, pending: TurnJob[]): Promise<void> {
@@ -231,7 +243,7 @@ async function drainPending(scope: TurnScope, pending: TurnJob[]): Promise<void>
     const batch = [head];
     if (head.her) while (pending.length && pending[0].her && !pending[0].land) batch.push(pending.shift()!);
     const ids = batch.flatMap((j) => j.msgIds);
-    const r = await runOne(scope, batch.map((j) => j.userText).join('\n'), batch[batch.length - 1].ui, head.her, ids, ids, head.billing);
+    const r = await runOne(scope, batch.map((j) => j.userText).join('\n'), batch[batch.length - 1].ui, head.her, ids, ids, head.billing, 0, batch.map(pieceOf));
     for (const j of batch) j.resolve(r);
   }
 }
@@ -246,11 +258,15 @@ async function runOne(
   excludeIds: string[],
   billingOverride?: Billing,
   /** 回之前已经等掉的时间（D-268），和模型花掉的一样从第一条的打字延迟里扣 */
-  waitedMs = 0
+  waitedMs = 0,
+  /** 这一轮是由哪几段并成的（不传 = 就 userText 一段） */
+  pieces: TurnPiece[] = [{ text: userText, msgId: msgIds[0] }]
 ): Promise<TurnResult> {
   const mode = modeOf(scope);
   const ctx = mode.context(scope, userText);
   if (!ctx) return { reply: null };
+  // 哪几段是她自己的话、哪几段是舞台提示（卡片、TA 主动）：整段聊天排成记录的模式要分开写（D-277）
+  ctx.userParts = pieces.map((p) => ({ text: p.text, ...(her && ownWordsIn(ctx.history, p.msgId, p.text) ? {} : { stage: true }) }));
   if (excludeIds.length) ctx.history = ctx.history.filter((m) => !excludeIds.includes(m.id));
   const pace = ui.pace ?? 'natural';
   const billing: Billing = billingOverride ?? mode.billing ?? 'user';
@@ -306,6 +322,7 @@ export async function draftReply(scope: TurnScope, userText: string): Promise<En
   const mode = modeOf(scope);
   const ctx = mode.context(scope, userText);
   if (!ctx) return null;
+  ctx.userParts = [{ text: userText, stage: true }];
   const reply = await generateReply(ctx, undefined, { background: true });
   const texts = reply.texts.filter(Boolean);
   return texts.length ? { ...reply, texts } : null;

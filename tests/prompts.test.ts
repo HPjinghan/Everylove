@@ -6,7 +6,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import '@/features';
 
-import { buildChatSystemPrompt, buildChatSystemPromptParts, buildHisNoteSystem, buildHisNoteUserPrompt, buildPostThreadUser, messageContextText } from '@/content/prompts';
+import {
+  buildChatSystemPrompt,
+  buildChatSystemPromptParts,
+  buildHisNoteSystem,
+  buildHisNoteUserPrompt,
+  buildPostThreadUser,
+  memoryBlockFor,
+  messageContextText,
+  spanLabel,
+} from '@/content/prompts';
 import { setLang } from '@/lib/i18n';
 import {
   bondedCtx,
@@ -57,7 +66,9 @@ describe('稳定段 / 动态段 / 这一轮（D-175 / D-275）', () => {
     // 稳定段里没有逐日变化的东西
     expect(a.stable).not.toMatch(/day \d+ together/);
     expect(a.stable).not.toContain('[Now]');
-    expect(a.dynamic).toMatch(/Day \d+ since you exchanged contacts/);
+    // 第几天、她的生日是日子上的事：跟着【现在】在「这一轮」那块，不在动态段里
+    expect(a.dynamic).not.toMatch(/since you two exchanged contacts/);
+    expect(a.turn).toMatch(/^\[Now\] .* — \d+ days? since you two exchanged contacts\.$/m);
     // 阶段在开头的稳定段（D-245）
     expect(a.stable).toContain('[How close you two are]');
   });
@@ -198,18 +209,28 @@ describe('消息进模型上下文的文字', () => {
 
 describe('今天几号由代码告诉 TA（D-272）', () => {
   const withBirthday = (birthday: string) => ({ ...bondedCtx, me: { ...bondedCtx.me!, birthday } });
-  const dynamicOf = (birthday: string) => buildChatSystemPromptParts(withBirthday(birthday), NOW).dynamic;
-  it('「现在」带日期：记忆里带日期的约定、发生过的事才对得上', () => {
-    expect(buildChatSystemPromptParts(bondedCtx, NOW).turn).toContain('[Now] 2026-09-04 Friday evening 21:30.');
+  const turnOf = (birthday: string) => buildChatSystemPromptParts(withBirthday(birthday), NOW).turn;
+  it('「现在」带日期：用月份名写（写成 2026-09-04 这样的数字，模型会把月份当成几号）；认识多少天接在后面', () => {
+    expect(buildChatSystemPromptParts(bondedCtx, NOW).turn).toContain('[Now] Friday, September 4, 2026, evening 21:30 — 10 days since you two exchanged contacts.');
+    // 日子长了再换成人会说的长短
+    expect(spanLabel(30)).toBe('');
+    expect(spanLabel(108)).toBe('about 3.5 months');
+    expect(spanLabel(400)).toBe('about 1 year and 1 month');
   });
-  it('她的生日：当天、七天内说还有几天，平时只留日期；跨年照算', () => {
-    expect(dynamicOf('09-04')).toContain('- Today is her birthday (09-04).');
-    expect(dynamicOf('09-05')).toContain('- Her birthday is 09-05 — tomorrow.');
-    expect(dynamicOf('09-11')).toContain('- Her birthday is 09-11 — in 7 days.');
-    expect(dynamicOf('09-12')).toContain('- Her birthday is 09-12.');
-    expect(dynamicOf('09-03')).toContain('- Her birthday is 09-03.');
-    const newYearsEve = buildChatSystemPromptParts(withBirthday('01-02'), new Date(2026, 11, 30, 21, 30)).dynamic;
-    expect(newYearsEve).toContain('- Her birthday is 01-02 — in 3 days.');
+  it('她的生日：当天、七天内说还有几天、星期几，平时只留日期；跨年照算；跟在【现在】下面', () => {
+    expect(turnOf('09-04')).toContain('\n- Today is her birthday (September 4).');
+    expect(turnOf('09-05')).toContain('- Her birthday is September 5 — tomorrow, Saturday.');
+    expect(turnOf('09-11')).toContain('- Her birthday is September 11 — in 7 days, Friday.');
+    expect(turnOf('09-12')).toContain('- Her birthday is September 12.');
+    expect(turnOf('09-03')).toContain('- Her birthday is September 3.');
+    const newYearsEve = buildChatSystemPromptParts(withBirthday('01-02'), new Date(2026, 11, 30, 21, 30)).turn;
+    expect(newYearsEve).toContain('- Her birthday is January 2 — in 3 days, Saturday.');
+  });
+  it('带日期的约定：还有几天、星期几由代码算好写在后面；过去的、没日期的原样', () => {
+    const memory = { facts: ['[约定] 2026-09-13 一起去看展', '[约定] 2026-09-04 晚上打电话', '[约定] 2026-08-30 去吃火锅', '[约定] 下次带她去旧书店'], summary: '', summarizedUpTo: 0, factsUpTo: 0, updatedAt: 0 };
+    expect(memoryBlockFor(memory, NOW).join('\n')).toContain(
+      '- Plans you made: 2026-09-13 一起去看展 (in 9 days, Sunday); 2026-09-04 晚上打电话 (today); 2026-08-30 去吃火锅; 下次带她去旧书店'
+    );
   });
 });
 
@@ -236,11 +257,13 @@ describe('设定是别人写的字，不是规矩（D-274）', () => {
 /**
  * prompt 长度守卫（D-152，Harper：「越长的提示词可能表现得越不自然」）：四种对话的系统 prompt 指令部分有上限——
  * 字段填满的自创角色亲密模式（最长的一种）与种子角色初识各卡一条线；加规则先想能不能并进已有的一条，超线就得砍别的。
+ * D-277：打字聊天两种模式多了「聊天怎么到 TA 手上、怎么回」那一段（约 500 字符，是格式说明不是说话的规矩），
+ * 日期改用月份名、约定带还有几天（约 100 字符数据）——亲密 7500 → 8100、初识 5600 → 6150。
  */
 describe('prompt 长度守卫（D-152）', () => {
-  it('亲密（字段填满）≤ 7500 字符，初识（种子）≤ 5600 字符，通话 ≤ 6500 字符', () => {
-    expect(buildChatSystemPrompt(bondedUnlockedCustomCtx, NOW).length).toBeLessThanOrEqual(7500);
-    expect(buildChatSystemPrompt(squareCtx, NOW).length).toBeLessThanOrEqual(5600);
+  it('亲密（字段填满）≤ 8100 字符，初识（种子）≤ 6150 字符，通话 ≤ 6500 字符', () => {
+    expect(buildChatSystemPrompt(bondedUnlockedCustomCtx, NOW).length).toBeLessThanOrEqual(8100);
+    expect(buildChatSystemPrompt(squareCtx, NOW).length).toBeLessThanOrEqual(6150);
     // D-158：通话夹具多了【你最近的日子】4 行数据（约 330 字符，指令只 150），守卫 6300 → 6500
     expect(buildChatSystemPrompt(callCtx, NOW).length).toBeLessThanOrEqual(6500);
     expect(buildChatSystemPrompt(postCtx, NOW).length).toBeLessThanOrEqual(5200);

@@ -10,7 +10,7 @@ import { scriptFor } from '@/content/characters';
 import { levelOf } from '@/lib/bond';
 import type { EngineContext } from '@/lib/types';
 
-import { countUserTurns, voiceLines } from './shared';
+import { countUserTurns, daysUntil, monthDayLabel, untilLabel, voiceLines } from './shared';
 
 /** 输出格式：初识/亲密两种聊天模式共用（长度要求各模式自己写；外出模式有自己的一套）。D-089：像真人打字，短句、不成段 */
 export const CHAT_OUTPUT_FORMAT = [
@@ -108,27 +108,29 @@ export const BONDED_TIME_RULES = [
 ];
 
 /** 她的生日（亲密背景）：以她的身份为准（D-088），旧存档回落缔结时抄下的那份 */
-/** 她的生日（MM-DD）离今天还有几天；认不出格式返回 null */
-function daysToBirthday(mmdd: string, now: Date): number | null {
+/** 她的生日（MM-DD）下一次是哪天；认不出格式返回 null */
+function nextBirthday(mmdd: string, now: Date): Date | null {
   const m = mmdd.match(/^(\d{1,2})-(\d{1,2})$/);
   if (!m) return null;
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let next = new Date(now.getFullYear(), Number(m[1]) - 1, Number(m[2]));
-  if (next < today) next = new Date(now.getFullYear() + 1, Number(m[1]) - 1, Number(m[2]));
-  return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+  const next = new Date(now.getFullYear(), Number(m[1]) - 1, Number(m[2]));
+  if (daysUntil(next, now) < 0) next.setFullYear(now.getFullYear() + 1);
+  return next;
 }
 
 /** 生日前几天起说「还有几天」 */
 export const BIRTHDAY_SOON_DAYS = 7;
 
-/** 她的生日：近不近由代码算好再说（D-272：模型数日子会错），平时只留日期 */
+/** 她的生日：近不近、星期几由代码算好再说（D-272：模型数日子会错），平时只留日期；日期用月份名写（见 monthDayLabel） */
 export function birthdayLine(ctx: EngineContext, now: Date = new Date()): string[] {
   const birthday = ctx.me?.birthday ?? ctx.bond?.birthday;
   if (!birthday) return [];
-  const days = daysToBirthday(birthday, now);
-  if (days === 0) return [`- Today is her birthday (${birthday}).`];
-  if (days !== null && days <= BIRTHDAY_SOON_DAYS) return [`- Her birthday is ${birthday} — ${days === 1 ? 'tomorrow' : `in ${days} days`}.`];
-  return [`- Her birthday is ${birthday}.`];
+  const next = nextBirthday(birthday, now);
+  if (!next) return [`- Her birthday is ${birthday}.`];
+  const label = monthDayLabel(next.getMonth() + 1, next.getDate());
+  const days = daysUntil(next, now);
+  if (days === 0) return [`- Today is her birthday (${label}).`];
+  if (days <= BIRTHDAY_SOON_DAYS) return [`- Her birthday is ${label} — ${untilLabel(next, now)}.`];
+  return [`- Her birthday is ${label}.`];
 }
 
 /** 「你怎么待她」（D-245：不是「怎么爱她」——走多近看【你们有多近】） */

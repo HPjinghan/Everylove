@@ -30,8 +30,9 @@ type Block = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' }
 const EPHEMERAL = { type: 'ephemeral' as const };
 
 /**
- * prompt 缓存（D-175）：系统 prompt 的稳定段单独一块打断点，慢变的动态段与这一轮的跟在后面——稳定段逐轮不变，只按缓存价计。
- * 历史不打断点（D-275）：系统 prompt 的末尾逐轮在变，排在它后面的历史命中不了。
+ * prompt 缓存（D-175）：系统 prompt 的稳定段单独一块打断点，其余跟在后面——稳定段逐轮不变，只按缓存价计。
+ * 历史按轮给的模式不给历史打断点（D-275）：系统 prompt 的末尾逐轮在变，排在它后面的历史命中不了；
+ * 整段聊天作为一条消息的模式（D-277）系统 prompt 里没有逐轮在变的，断点打在聊天记录上（anthropicMessages）。
  */
 function cachedSystem(req: ChatRequest): string | Block[] {
   const p = req.cachePrefix;
@@ -40,6 +41,18 @@ function cachedSystem(req: ChatRequest): string | Block[] {
   const blocks: Block[] = [{ type: 'text', text: p, cache_control: EPHEMERAL }];
   if (rest.trim()) blocks.push({ type: 'text', text: rest });
   return blocks;
+}
+
+/**
+ * 消息里分了块的（D-277，整段聊天作为一条消息）：一块一个 text block，标了 cache 的那块打断点——
+ * 聊天记录只在末尾长，断点前面的逐轮不变，下一轮按缓存价读。没分块的照旧是一段字。
+ */
+export function anthropicMessages(turns: ChatTurn[]): { role: ChatTurn['role']; content: string | Block[] }[] {
+  return turns.map((t) => {
+    const parts = (t.parts ?? []).filter((p) => p.text);
+    if (!parts.length) return { role: t.role, content: t.content };
+    return { role: t.role, content: parts.map((p) => ({ type: 'text' as const, text: p.text, ...(p.cache ? { cache_control: EPHEMERAL } : {}) })) };
+  });
 }
 
 type SseEvent = {
@@ -158,7 +171,7 @@ const anthropic: ChatProvider = {
       model: CONFIG.anthropicModel,
       max_tokens: thinks ? req.maxTokens + THINKING_HEADROOM : req.maxTokens,
       system: cachedSystem(req),
-      messages: req.turns,
+      messages: anthropicMessages(req.turns),
       // 回话要快要短：低 effort；任务类（记忆提取 / 解析）用默认 high
       ...(thinks && req.kind === 'reply' ? { output_config: { effort: 'low' } } : {}),
       ...(req.realtime && THINKING_ON_BY_DEFAULT.test(CONFIG.anthropicModel) ? { thinking: { type: 'disabled' } } : {}),
@@ -201,7 +214,7 @@ const qianfan: ChatProvider = {
       model: CONFIG.qianfanModel,
       // deepseek-v4-pro 是推理模型，思考 token 也算在 max_tokens 里；给足余量防止正文被截空
       max_tokens: Math.max(req.maxTokens, req.kind === 'reply' ? 1000 : 2000),
-      messages: [{ role: 'system', content: req.system }, ...req.turns],
+      messages: [{ role: 'system', content: req.system }, ...req.turns.map((t) => ({ role: t.role, content: t.content }))],
     };
     let data: OpenAIJson;
     if (route === 'direct') {

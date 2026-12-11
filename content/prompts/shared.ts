@@ -72,7 +72,8 @@ export function pronounFor(character: Character): string {
   return 'TA';
 }
 
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** 时段名（时间感用） */
 export function periodOfDay(hour: number): string {
@@ -91,6 +92,26 @@ export function timeOfDayLine(now: Date = new Date()): string {
   const hh = now.getHours().toString().padStart(2, '0');
   const mm = now.getMinutes().toString().padStart(2, '0');
   return `${WEEKDAY[now.getDay()]} ${periodOfDay(now.getHours())} ${hh}:${mm}`;
+}
+
+/** 「December 13」——月份写名字：只写 12-13 这样的数字，模型会把前一个数当成几号 */
+export function monthDayLabel(month: number, day: number): string {
+  return `${MONTH[month - 1] ?? month} ${day}`;
+}
+
+/** 从今天零点到那一天零点隔几天（过去的为负） */
+export function daysUntil(date: Date, now: Date): number {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((day.getTime() - today.getTime()) / 86_400_000);
+}
+
+/** 「today」「tomorrow, Friday」「in 9 days, Saturday」；过去的返回 '' */
+export function untilLabel(date: Date, now: Date): string {
+  const days = daysUntil(date, now);
+  if (days < 0) return '';
+  if (days === 0) return 'today';
+  return `${days === 1 ? 'tomorrow' : `in ${days} days`}, ${WEEKDAY[date.getDay()]}`;
 }
 
 /** 「2026-08-17 Monday」 */
@@ -352,9 +373,14 @@ export function voiceLines(samples: string[]): string[] {
   return samples.length ? ["[Your voice] Things you've said before — keep this tone, don't repeat them:", ...samples.map((l) => `- ${l}`)] : [];
 }
 
-/** 【现在】时间感：带日期（D-272）——记忆里的约定、发生过的事、生日都带日期，没有「今天几号」TA 对不上是昨天还是上个月 */
-export function nowLine(now: Date): string {
-  return `[Now] ${todayLine(now).slice(0, 10)} ${timeOfDayLine(now)}.`;
+/**
+ * 【现在】时间感：带日期（D-272）——记忆里的约定、发生过的事、生日都带日期，没有「今天几号」TA 对不上是昨天还是上个月。
+ * 日期用月份名写、不写成 2026-12-10：写成数字时问「今天几号」模型十次有九次答「12 号」（题库 d-today），连括号里附一份也会带偏。
+ */
+export function nowLine(now: Date, together?: string): string {
+  const hh = now.getHours().toString().padStart(2, '0');
+  const mm = now.getMinutes().toString().padStart(2, '0');
+  return `[Now] ${WEEKDAY[now.getDay()]}, ${MONTH[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}, ${periodOfDay(now.getHours())} ${hh}:${mm}${together ? ` — ${together}` : ''}.`;
 }
 
 /**
@@ -410,10 +436,21 @@ export function herStageZh(bond: LevelSubject, now = Date.now()): string {
   return HER_TO_YOU_ZH[Math.min(Math.max(level, 1), HER_TO_YOU_ZH.length) - 1];
 }
 
-/** 第几天（动态段，逐日变）：阶段本身在开头的【你们有多近】 */
+/** 第几天（接在【现在】那一行后面，和日期放在一起）：阶段本身在开头的【你们有多近】 */
 export function stageLine(ctx: EngineContext, now: Date): string {
   const days = ctx.bond?.createdAt ? daysTogether(ctx.bond.createdAt, now.getTime()) : 1;
-  return `- Day ${days} since you exchanged contacts.`;
+  const span = spanLabel(days);
+  return `${days} ${days === 1 ? 'day' : 'days'}${span ? ` (${span})` : ''} since you two exchanged contacts`;
+}
+
+/** 天数换成人会说的长短（D-272：只给天数时，问「认识多久了」模型会说成「快一年」「快一百天」）；不到一个半月不换 */
+export function spanLabel(days: number): string {
+  if (days < 45) return '';
+  const months = Math.round((days / 30.44) * 2) / 2;
+  if (months < 12) return `about ${months} months`;
+  const years = Math.floor(months / 12);
+  const rest = Math.round(months - years * 12);
+  return `about ${years} year${years > 1 ? 's' : ''}${rest ? ` and ${rest} month${rest > 1 ? 's' : ''}` : ''}`;
 }
 
 /** 事件簿的前缀（D-269）：发生过的具体的事，以日期开头 */
@@ -424,8 +461,16 @@ export const MEMORY_EVENTS_SHOWN = 6;
 export const MEMORY_RECALL_MAX = 3;
 export const MEMORY_RECALL_MIN_SCORE = 0.3;
 
-/** 记忆注入：按前缀分组显示（前缀由 §3 的提取规则产生；没有前缀的旧条目算「关于她」） */
-export function memoryBlockFor(memory: BondMemory | undefined): string[] {
+/** 约定以日期开头的（2026-12-19 ……）：还有几天、星期几由代码算好写在后面（D-272：模型数日子会错）；过去的、没日期的原样 */
+function withCountdown(plan: string, now: Date): string {
+  const m = plan.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
+  if (!m) return plan;
+  const until = untilLabel(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), now);
+  return until ? `${plan} (${until})` : plan;
+}
+
+/** 记忆注入：按前缀分组显示（前缀由 §3 的提取规则产生；没有前缀的旧条目算「关于她」）；传了 now 的给带日期的约定标上还有几天 */
+export function memoryBlockFor(memory: BondMemory | undefined, now?: Date): string[] {
   if (!memory) return [];
   const groups: Record<string, string[]> = { 她: [], 约定: [], 答应: [], 节点: [] };
   for (const raw of memory.facts) {
@@ -439,7 +484,7 @@ export function memoryBlockFor(memory: BondMemory | undefined): string[] {
   if (memory.facts.length) {
     lines.push("[What you remember] Long-term memory — one thing at a time, naturally, never listed, never shown off.");
     if (groups.她.length) lines.push(`- About her: ${groups.她.join('; ')}`);
-    if (groups.约定.length) lines.push(`- Plans you made: ${groups.约定.join('; ')}`);
+    if (groups.约定.length) lines.push(`- Plans you made: ${groups.约定.map((p) => (now ? withCountdown(p, now) : p)).join('; ')}`);
     if (groups.答应.length) lines.push(`- Things you promised her: ${groups.答应.join('; ')}`);
     if (groups.节点.length) lines.push(`- Milestones: ${groups.节点.join('; ')}`);
     if (events.length) lines.push(`- What happened lately: ${events.slice(-MEMORY_EVENTS_SHOWN).join('; ')}`);

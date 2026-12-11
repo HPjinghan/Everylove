@@ -66,7 +66,9 @@ sendText / sendCard / sendVoice / sendImage / respond
       generateReply
         暗面路由（系统层，不可拆）
         assembleSystemPrompt（分段表）                            ← promptSections
+        历史怎么给（由模式定，D-277）：打字聊天 = 整段聊天排成一条消息 + 这一轮的；其余 = 按轮给、这一轮的接在系统 prompt 末尾
         completeChat（选供应商 → 定取路 → 请求）                   ← chatProviders
+        打字聊天：从 JSON 里取出 text（发给她的字）与 marks（暗号行）
         splitBubbles / stripStageDirections（条数与剥不剥由模式定）
         stripReplyMarkers（剥暗号 → reply.flags）                  ← replyMarkers
       等一会儿（按字数）→ typing 关
@@ -98,7 +100,7 @@ export async function sendRedPacket(bondId, amount, note, ui) { /* sendCard + �
 | 要加的东西 | 做法 |
 |---|---|
 | 一家新的聊天供应商（OpenAI / DeepSeek 官方 / 硅基流动） | `features/providers.ts` 加一个 `ChatProvider`（id / label / localKey / complete）并 register；代理侧在 `supabase/functions/ai` 加同名服务；`core/config.ts` 登记 key；`.env.example` 补一行 |
-| 一条要进多个模式的规则 | 文本写进 `content/prompts/` 对应用途的文件（都用的进 shared.ts）；`promptSections.register({ modes, order: ORDER.xxx, lines, when?, stable?, turn? })`——只在某些情况出现用 `when(ctx)`（D-189），逐轮不变的标 `stable`（D-175），逐轮在变的标 `turn`（D-275：排在系统 prompt 最后，不拿出去另发）；跑 `npm test` 看快照 diff 是不是你想要的，再 `npx vitest -u` |
+| 一条要进多个模式的规则 | 文本写进 `content/prompts/` 对应用途的文件（都用的进 shared.ts）；`promptSections.register({ modes, order: ORDER.xxx, lines, when?, stable?, turn? })`——只在某些情况出现用 `when(ctx)`（D-189），逐轮不变的标 `stable`（D-175），逐轮在变的标 `turn`（自成一块排最后：打字聊天里跟在聊天记录后面，D-277；外出 / 通话 / 回帖接在系统 prompt 末尾，D-275）；跑 `npm test` 看快照 diff 是不是你想要的，再 `npx vitest -u` |
 | 一种新的会话模式（群聊、故事章节） | `EngineContext.mode` 加一个字面量；`features/modes.ts` 实现 `ConversationMode`；`features/prompts.ts` 里各分段的 `modes` 加上它（或它自己的分段）；界面用 `sendText({ mode, … })` |
 | 一种新的卡片（分享一首歌、送礼物） | 新建 `features/xxx.tsx`：`cardKinds.register`（contextText + render）+ `sendXxx()`；在 `features/index.ts` import；会话页的「+」面板加一项调用 `sendXxx` |
 | 模型能发出的一个新暗号（[送礼物]） | 暗号常量进 `content/prompts/<玩法>.ts`；`replyMarkers.register({ key, mark, apply })`；提示模型怎么用它 = 一段 promptSection |
@@ -125,7 +127,7 @@ npm run lint          # expo lint
 npm run eval:chat     # 题库（D-276）：真的去问模型，花真钱，不进 npm test；要 .env.local 里的网关 key
 ```
 
-题库在 `evals/chat/`：`fixture.ts` 一段钉死的羁绊与「此刻」、`cases.ts` 题与判得准的答案、`score.ts` 判分（`tests/eval-score.test.ts` 管着它）、`chat.eval.ts` 跑法——经 `generateReply` 走真的分段装配、真的供应商、真的拆气泡。常用：`EVAL_RUNS=10 EVAL_LABEL=名字 npm run eval:chat`（报告写到 `evals/out/chat-名字.md`）、`EVAL_ONLY=date,s-en` 只跑几类 / 几题、`EVAL_COST=0` 不量成本、`EVAL_DUMP=1` 另存发给模型的原文、`EVAL_RESCORE=名字` 不调模型按现在的判分重判旧结果。加题 = `cases.ts` 加一行；答案只写判得准的词，判不准的留给人读。
+题库在 `evals/chat/`：`fixture.ts` 一段钉死的羁绊与「此刻」、`cases.ts` 题与判得准的答案、`score.ts` 判分（`tests/eval-score.test.ts` 管着它）、`chat.eval.ts` 跑法——经 `generateReply` 走真的分段装配、真的供应商、真的拆气泡。常用：`EVAL_RUNS=10 EVAL_LABEL=名字 npm run eval:chat`（报告写到 `evals/out/chat-名字.md`）、`EVAL_ONLY=date,s-en` 只跑几类 / 几题、`EVAL_COST=0` 不量成本、`EVAL_DUMP=1` 另存发给模型的原文、`EVAL_THINK=off` 这一遍关掉思考、`EVAL_WIRE=turns` 这一遍打字聊天改回历史按轮给（同一份 prompt 文本下的对照）、`EVAL_RESCORE=名字` 不调模型按现在的判分重判旧结果。加题 = `cases.ts` 加一行；答案只写判得准的词，判不准的留给人读。
 
 `tests/setup.ts` 把 react-native / expo-* 换成最小桩，所以底座与玩法能在 node 里跑；界面组件不在测试范围。
 

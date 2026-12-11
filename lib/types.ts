@@ -680,6 +680,17 @@ export interface EngineContext {
   cast?: SceneMember[];
   history: ChatMessage[];
   userText: string;
+  /**
+   * userText 是由哪几段并成的（D-277）：她连发的每条一段、卡片的舞台提示一段。回合管线填；
+   * 没填的（直接调引擎的地方）整段当一段，是不是舞台提示按写法猜。
+   */
+  userParts?: UserPart[];
+}
+
+/** 这一轮送进去的一段字：stage = 舞台提示（卡片、TA 主动、爽约后说一句……），不是她打的字 */
+export interface UserPart {
+  text: string;
+  stage?: boolean;
 }
 
 export interface EngineReply {

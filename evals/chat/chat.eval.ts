@@ -6,6 +6,8 @@
  *   EVAL_ONLY   只跑 id 或类别里含这个词的题，逗号分隔（date / memory / d-plan……）
  *   EVAL_LABEL  这次叫什么（报告文件名），默认用时间
  *   EVAL_COST   0 = 不跑「连着聊」量成本那一段
+ *   EVAL_THINK  off = 这一遍关掉思考（走通话用的那条实时路），比较「想一下」值多少钱用
+ *   EVAL_WIRE   turns = 这一遍打字聊天不走「整段聊天一条消息」（D-277），历史按轮给、回复是纯文字——同一份 prompt 文本下的对照
  *   EVAL_DUMP   1 = 另存一份每道题发给模型的原文（系统 prompt + 消息），看模型到底看到了什么
  *   EVAL_RESCORE=<label>  不调模型：把 evals/out/chat-<label>.json 里的回复按现在的判分重判一遍、重写报告（改了判分规则之后用）
  *
@@ -20,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import '@/features';
 
 import { CONFIG } from '@/core/config';
+import { modes } from '@/core/modes';
 import { chatProviders, type ChatRequest, type ChatUsage } from '@/core/providers';
 import { setGenerationGate } from '@/core/usage';
 import { generateReply } from '@/lib/engine';
@@ -34,6 +37,8 @@ const RUNS = Math.max(1, Number(process.env.EVAL_RUNS ?? 5) || 5);
 const ONLY = (process.env.EVAL_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const WITH_COST = process.env.EVAL_COST !== '0';
 const DUMP = process.env.EVAL_DUMP === '1';
+const THINK_OFF = process.env.EVAL_THINK === 'off';
+const WIRE_TURNS = process.env.EVAL_WIRE === 'turns';
 const RESCORE = (process.env.EVAL_RESCORE ?? '').replace(/[^\w.-]+/g, '-');
 /** 同时在路上的调用数 */
 const POOL = 6;
@@ -50,6 +55,8 @@ interface Shot {
   raw: string;
   usage?: ChatUsage;
   req: ChatRequest;
+  /** 这次调用从发出到回完花了多久（真实时间） */
+  ms: number;
 }
 const shots = new AsyncLocalStorage<Shot[]>();
 
@@ -61,12 +68,14 @@ beforeAll(() => {
     id: 'eval',
     label: 'eval',
     async complete(req, route) {
-      const r = await real.complete(req, route);
+      const t0 = performance.now();
+      const r = await real.complete(THINK_OFF ? { ...req, realtime: true } : req, route);
       const res = typeof r === 'string' ? { text: r } : r;
-      shots.getStore()?.push({ raw: res.text, usage: res.usage, req });
+      shots.getStore()?.push({ raw: res.text, usage: res.usage, req, ms: Math.round(performance.now() - t0) });
       return r;
     },
   });
+  if (WIRE_TURNS) for (const id of ['square', 'bonded']) Object.assign(modes.get(id) ?? {}, { transcript: false });
   // 题库不走流量闸门（本机那份免费额度几十次就用完了）
   setGenerationGate(null);
   vi.useFakeTimers({ toFake: ['Date'], now: EVAL_NOW });
@@ -103,6 +112,8 @@ interface Row {
   flags: string[];
   issues: Issue[];
   usage?: ChatUsage;
+  /** 模型回这一条花了多久 */
+  ms?: number;
   error?: string;
   /** 用上了题里那件旧事没有（题没写 mention = null） */
   used?: boolean | null;
@@ -123,7 +134,7 @@ async function shoot(c: EvalCase, run: number): Promise<Row> {
       const reply = await shots.run(got, () => generateReply(contextOf(c), 'eval', c.background ? { background: true } : {}));
       const flags = [...new Set([...Object.keys(reply.flags ?? {}).filter((k) => reply.flags?.[k]), ...Object.keys(reply.values ?? {})])];
       const sent = DUMP && run === 0 && got[0] ? sentText(got[0].req) : undefined;
-      return { ...base, texts: reply.texts, raw: got[0]?.raw ?? '', flags, issues: scoreReply(c.expect, reply), used: mentioned(c.expect, reply), usage: got[0]?.usage, ...(sent ? { sent } : {}) };
+      return { ...base, texts: reply.texts, raw: got[0]?.raw ?? '', flags, issues: scoreReply(c.expect, reply), used: mentioned(c.expect, reply), usage: got[0]?.usage, ms: got[0]?.ms, ...(sent ? { sent } : {}) };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       // 上游一时忙：等两秒再来一次；还不行就记成没回上
@@ -204,6 +215,7 @@ function replyLines(rows: Row[], cases: EvalCase[]): string[] {
 interface CostTurn {
   her: string;
   usage?: ChatUsage;
+  ms?: number;
   error?: string;
 }
 
@@ -230,7 +242,7 @@ async function costRun(): Promise<CostTurn[]> {
     const got: Shot[] = [];
     try {
       await shots.run(got, () => generateReply(ctx, 'eval'));
-      out.push({ her, usage: got[0]?.usage });
+      out.push({ her, usage: got[0]?.usage, ms: got[0]?.ms });
     } catch (e) {
       out.push({ her, error: e instanceof Error ? e.message : String(e) });
     }
@@ -242,17 +254,25 @@ async function costRun(): Promise<CostTurn[]> {
 function costTable(turns: CostTurn[]): string[] {
   const rows = turns.map((t, i) => {
     const u = t.usage;
-    if (!u) return `| ${i + 1} | ${t.her} | 没回上 | | | | |`;
-    return `| ${i + 1} | ${t.her} | ${u.inputTokens} | ${u.cacheReadTokens ?? 0} | ${u.cacheWriteTokens ?? 0} | ${u.outputTokens} | ${fix(rb(u), 2)} |`;
+    if (!u) return `| ${i + 1} | ${t.her} | 没回上 | | | | | |`;
+    return `| ${i + 1} | ${t.her} | ${u.inputTokens} | ${u.cacheReadTokens ?? 0} | ${u.cacheWriteTokens ?? 0} | ${u.outputTokens} | ${fix(rb(u), 2)} | ${t.ms ? fix(t.ms / 1000, 1) : ''} |`;
   });
   const warm = turns.slice(1).filter((t) => t.usage);
   return [
-    '| 轮 | 她说 | 全价输入 | 读缓存 | 写缓存 | 输出 | 折 RB |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| 轮 | 她说 | 全价输入 | 读缓存 | 写缓存 | 输出 | 折 RB | 等了几秒 |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
-    `第一轮（什么都没缓存）${fix(rb(turns[0]?.usage), 2)} RB；之后连着聊的每轮平均 ${fix(mean(warm.map((t) => rb(t.usage))), 2)} RB（输出平均 ${fix(mean(warm.map((t) => t.usage?.outputTokens ?? 0)))} token，含思考）。`,
+    `第一轮（什么都没缓存）${fix(rb(turns[0]?.usage), 2)} RB；之后连着聊的每轮平均 ${fix(mean(warm.map((t) => rb(t.usage))), 2)} RB（输出平均 ${fix(mean(warm.map((t) => t.usage?.outputTokens ?? 0)))} token，含思考）；模型回一条平均 ${fix(mean(warm.filter((t) => t.ms).map((t) => (t.ms ?? 0) / 1000)), 1)} 秒。`,
   ];
+}
+
+/** 中位数与九成位：模型回一条要等多久（并着跑的，比真机上一条条发略慢，只作相互比较） */
+function waitLine(rows: Row[]): string[] {
+  const ms = rows.map((r) => r.ms ?? 0).filter(Boolean).sort((a, b) => a - b);
+  if (!ms.length) return [];
+  const at = (q: number) => ms[Math.min(ms.length - 1, Math.floor(ms.length * q))] / 1000;
+  return ['', `模型回一条花的时间：中位数 ${fix(at(0.5), 1)} 秒，九成在 ${fix(at(0.9), 1)} 秒以内（${WIRE_TURNS ? '历史按轮给' : '整段聊天一条消息'}${THINK_OFF ? '，关思考' : ''}）。`];
 }
 
 describe('固定题库', () => {
@@ -284,6 +304,7 @@ describe('固定题库', () => {
       '',
       ...qualityTable(rows),
       ...mentionLine(rows),
+      ...waitLine(rows),
       '',
       `这一段是并着跑的，缓存互相蹭得到，下面这行只当参考：平均每条全价输入 ${fix(mean(used.map((r) => r.usage?.inputTokens ?? 0)))}、读缓存 ${fix(mean(used.map((r) => r.usage?.cacheReadTokens ?? 0)))}、写缓存 ${fix(mean(used.map((r) => r.usage?.cacheWriteTokens ?? 0)))}、输出 ${fix(mean(used.map((r) => r.usage?.outputTokens ?? 0)))} token。`,
     ];

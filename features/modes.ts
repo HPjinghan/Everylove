@@ -84,6 +84,7 @@ const square: ConversationMode = {
   id: 'square',
   maxBubbles: 1,
   stripStage: true,
+  transcript: true,
   context(scope, userText) {
     const character = scope.characterId ? findCharacter(scope.characterId) : undefined;
     if (!character) return null;
@@ -114,6 +115,7 @@ const bonded: ConversationMode = {
   id: 'bonded',
   maxBubbles: 2,
   stripStage: true,
+  transcript: true,
   context(scope, userText) {
     const bond = bondOf(scope);
     const character = bond && findCharacter(bond.characterId);
@@ -153,6 +155,8 @@ const call: ConversationMode = {
   billing: 'included',
   // 电话要接得上话（D-232）：不开思考
   realtime: true,
+  // 边出字边合成：回复就是正文，历史按轮给（D-277 只管打字聊天）
+  transcript: false,
   context(scope, userText) {
     const ctx = bonded.context(scope, userText);
     return ctx ? { ...ctx, mode: 'call' } : null;

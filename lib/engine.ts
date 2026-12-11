@@ -11,7 +11,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DARK_SIDE_PATTERN, darkSideReply, loveStyleByLabel } from '@/content/characters';
-import { buildChatSystemPromptParts, messageContextText, NARRATOR_TOKEN, NOTE_TOKEN, OPENING_STAGE_LINE } from '@/content/prompts';
+import {
+  buildChatSystemPromptParts,
+  messageContextText,
+  NARRATOR_TOKEN,
+  NOTE_TOKEN,
+  OPENING_STAGE_LINE,
+  transcriptBlocks,
+  transcriptTail,
+  userPartsOf,
+  type TranscriptLine,
+} from '@/content/prompts';
 import { joinPromptParts } from '@/core/prompt';
 import { stripReplyMarkers } from '@/core/markers';
 import { modes } from '@/core/modes';
@@ -28,8 +38,9 @@ import {
   type AiRoute,
   type ChatTurn,
 } from '@/core/providers';
+import { parseJsonObject } from '@/lib/json';
 import { stripTrailingPeriods } from '@/lib/text';
-import type { Character, ChatMessage, EngineContext, EngineReply } from '@/lib/types';
+import type { Character, ChatMessage, EngineContext, EngineReply, UserPart } from '@/lib/types';
 
 // 全部 prompt 文本都在 content/prompts/（D-017/D-087）；这里只负责调用与组装历史。
 export { messageContextText } from '@/content/prompts';
@@ -98,20 +109,24 @@ export function describeAiError(e: unknown): string {
 export const HISTORY_ROUNDS = 20;
 /**
  * 窗口一档滑动（D-175）：超过 HISTORY_ROUNDS + HISTORY_SLACK 轮才裁，一次裁掉 HISTORY_SLACK 的整数倍轮——
- * 之后 HISTORY_SLACK 轮内起点不动（窗口在 20～25 轮之间）。现在历史不吃缓存（D-275），留着是为了以后再让它吃到时前缀稳得住。
+ * 之后 HISTORY_SLACK 轮内起点不动（窗口在 20～25 轮之间）。打字聊天的聊天记录吃缓存（D-277）：起点不动、编号不变，前缀才稳得住。
  */
 export const HISTORY_SLACK = 5;
 
+/** 历史里同一方连着发的几条 = 一段；各条原样留着（按轮给时并成一条，排成记录时一条一行） */
+interface HistoryRun {
+  role: 'user' | 'assistant';
+  pieces: string[];
+}
+
 /**
- * 把会话历史整理成模型可用的轮次：
+ * 窗口里的历史（两种给法共用）：
  * - 系统提示条与空消息（如没台词的图片）不进上下文；
  * - 甩图消息用 spoken 补回他说过的话（否则他会忘记自己刚说了什么）；
  * - 调用方传入的 history 若已含本轮用户消息，去掉以免重复；
- * - 同角色连续消息合并成一条；
- * - 只保留最近 HISTORY_ROUNDS～HISTORY_ROUNDS + HISTORY_SLACK 轮（一档一档滑）；
- * - 首条必须是 user（Anthropic 硬性要求；他先开口的会话补一条舞台提示）。
+ * - 只保留最近 HISTORY_ROUNDS～HISTORY_ROUNDS + HISTORY_SLACK 轮（一档一档滑）。
  */
-export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[] {
+function historyRuns(history: ChatMessage[], userText: string): HistoryRun[] {
   const msgs = [...history];
   const last = msgs[msgs.length - 1];
   // 本轮用户消息若已在 history 里就去掉（文字直接比；语音/照片比 messageContextText，D-073）
@@ -119,14 +134,14 @@ export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[]
     msgs.pop();
   }
 
-  const turns: ChatTurn[] = [];
+  const turns: HistoryRun[] = [];
   for (const m of msgs) {
     const content = messageContextText(m);
     if (!content) continue;
     const role = m.from === 'me' ? 'user' : 'assistant';
     const prev = turns[turns.length - 1];
-    if (prev && prev.role === role) prev.content += '\n' + content;
-    else turns.push({ role, content });
+    if (prev && prev.role === role) prev.pieces.push(content);
+    else turns.push({ role, pieces: [content] });
   }
 
   // 只留最近 N～N + SLACK 轮：不到 N + SLACK 轮不裁；超过了从头裁掉 SLACK 的整数倍轮——
@@ -145,7 +160,15 @@ export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[]
       userSeen++;
     }
   }
-  const windowed = turns.slice(start);
+  return turns.slice(start);
+}
+
+/**
+ * 历史按轮给（通话 / 外出 / 回帖）：同角色连续消息合并成一条；
+ * 首条必须是 user（Anthropic 硬性要求；他先开口的会话补一条舞台提示）；本轮的话接在最后。
+ */
+export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[] {
+  const windowed: ChatTurn[] = historyRuns(history, userText).map((r) => ({ role: r.role, content: r.pieces.join('\n') }));
 
   if (windowed.length && windowed[0].role === 'assistant') {
     windowed.unshift({ role: 'user', content: OPENING_STAGE_LINE });
@@ -154,6 +177,97 @@ export function buildTurns(history: ChatMessage[], userText: string): ChatTurn[]
   if (tail && tail.role === 'user') tail.content += '\n' + userText;
   else windowed.push({ role: 'user', content: userText });
   return windowed;
+}
+
+/**
+ * 整段聊天作为一条消息（D-277，打字聊天）：窗口里的历史一条一行排成记录、按轮分块，
+ * 后面跟她新发的（或舞台提示）、这一轮的上下文、回哪一条。历史的最后一块打缓存断点——
+ * 记录只在末尾长，下一轮读到这里都是缓存价；后台写的（TA 主动）没有下一轮来读，不打。
+ */
+export function buildTranscriptTurn(
+  history: ChatMessage[],
+  userText: string,
+  turnBlock: string,
+  opts: { cache?: boolean; parts?: UserPart[] } = {}
+): ChatTurn {
+  const lines: TranscriptLine[] = historyRuns(history, userText).flatMap((r) =>
+    r.pieces.map((text) => ({ from: r.role === 'user' ? ('her' as const) : ('you' as const), text }))
+  );
+  const blocks = transcriptBlocks(lines);
+  const cacheAt = opts.cache === false ? -1 : blocks.length - 1;
+  const parts = [
+    ...blocks.map((text, i) => ({ text, ...(i === cacheAt ? { cache: true } : {}) })),
+    { text: transcriptTail({ count: lines.length, parts: userPartsOf(userText, opts.parts), turn: turnBlock }) },
+  ];
+  return { role: 'user', content: parts.map((p) => p.text).join(''), parts };
+}
+
+const TEXT_FIELD = /"text"\s*:\s*"((?:[^"\\]|\\.)*)"?/g;
+const MARKS_FIELD = /"marks"\s*:\s*"((?:[^"\\]|\\.)*)"?/g;
+
+/** JSON 字符串里的转义还原；还原不了（截断在转义中间）就只换最常见的两种 */
+function unescapeJsonString(s: string): string {
+  try {
+    return JSON.parse(`"${s}"`) as string;
+  } catch {
+    return s.replace(/\\n/g, '\n').replace(/\\"/g, '"');
+  }
+}
+
+/**
+ * marks 里的暗号行：只认方括号的，写在里面的别的话不要。忘了写方括号的（「好奇 18」）补上括号，认得出是暗号才要。
+ */
+function markLinesOf(marks: string): string[] {
+  const bracketed = marks.match(/\[[^\]\n]+\]/g);
+  if (bracketed) return bracketed;
+  return marks
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => `[${l}]`)
+    .filter((m) => {
+      const r = stripReplyMarkers({ texts: [m] });
+      return Object.keys(r.flags ?? {}).length + Object.keys(r.values ?? {}).length > 0;
+    });
+}
+
+/**
+ * 正文里单个的换行：写进 JSON 时模型常用它隔开两句（纯文字回复时很少这样），当成同一条里的停顿接起来——
+ * 前面有句末标点就直接接，没有就隔一个空格（中文之间的空格会断成两条，D-159）。空行（她看到的两条）与暗号行前面的换行不动。
+ */
+function mendLoneNewlines(body: string): string {
+  return body
+    .split(/\n[ \t]*\n+/)
+    .map((para) =>
+      para
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .reduce((a, b) => (!a ? b : /^[\[［]/.test(b) ? `${a}\n${b}` : joinPieces(a, b)), '')
+    )
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
+ * 从模型的回答里取出要发给她的字（D-277：回答是 {"text": "...", "marks": "..."}）——暗号行接在正文后面另起一行，
+ * 后面照旧由 core/markers 剥掉、置位。
+ * 网关不强制格式，模型偶尔直接回了正文——抠得出字段就用字段里的（对象外面的话一律不要：那是写漏出来的推算），
+ * 抠不出就整段当正文。截断的、连着写了两个对象的，把字段一个个抠出来。照着记录写了「[n] You:」名头的去掉。
+ */
+export function replyTextOf(raw: string): string {
+  const trimmed = raw.trim();
+  const obj = parseJsonObject<{ text?: unknown; marks?: unknown }>(trimmed);
+  let text: string | null = typeof obj?.text === 'string' ? obj.text : null;
+  let marks = typeof obj?.marks === 'string' ? obj.marks : '';
+  if (text === null && /\{\s*"text"\s*:/.test(trimmed)) {
+    const found = [...trimmed.matchAll(TEXT_FIELD)].map((m) => unescapeJsonString(m[1]).trim()).filter(Boolean);
+    if (found.length) text = found.join('\n\n');
+    marks = [...trimmed.matchAll(MARKS_FIELD)].map((m) => unescapeJsonString(m[1]).trim()).filter(Boolean).join('\n');
+  }
+  const body = mendLoneNewlines((text ?? trimmed).replace(/^(?:\[\d+\]\s*)?You\s*[:：]\s*/gm, '').trim());
+  const markLines = markLinesOf(marks).join('\n');
+  return body && markLines ? `${body}\n${markLines}` : body;
 }
 
 /**
@@ -412,14 +526,23 @@ export async function generateReply(
   if (dark) return dark;
 
   const parts = buildChatSystemPromptParts(ctx);
-  // 拆几条 / 剥不剥（）/ 留不留句号 / 要不要实时都由模式声明（D-179 / D-232）；没注册的模式按最保守的来
+  // 拆几条 / 剥不剥（）/ 留不留句号 / 要不要实时 / 怎么给历史都由模式声明（D-179 / D-232 / D-277）；没注册的模式按最保守的来
   const policy = modes.get(ctx.mode);
-  const text = await completeChat(
+  const transcript = !!policy?.transcript;
+  const raw = await completeChat(
     {
-      // 稳定段 + 慢变的动态段 + 这一轮的，都在系统 prompt 里；稳定段作缓存前缀（D-175 / D-275）
-      system: joinPromptParts(parts),
+      ...(transcript
+        ? {
+            // 打字聊天（D-277）：系统 prompt 只有稳定段 + 慢变的动态段，逐轮不变；「这一轮」跟在聊天记录后面，整段聊天是一条消息
+            system: joinPromptParts({ ...parts, turn: '' }),
+            turns: [buildTranscriptTurn(ctx.history, ctx.userText, parts.turn, { cache: !opts.background, parts: ctx.userParts })],
+          }
+        : {
+            // 稳定段 + 慢变的动态段 + 这一轮的，都在系统 prompt 里；历史按轮给、不吃缓存（D-175 / D-275）
+            system: joinPromptParts(parts),
+            turns: buildTurns(ctx.history, ctx.userText),
+          }),
       cachePrefix: parts.stable,
-      turns: buildTurns(ctx.history, ctx.userText),
       maxTokens: REPLY_MAX_TOKENS,
       kind: 'reply',
       // 后台写的（TA 主动 / 召回 / 心跳）走便宜那家（D-176）
@@ -431,6 +554,7 @@ export async function generateReply(
     },
     providerId
   );
+  const text = transcript ? replyTextOf(raw) : raw;
   if (!text) throw new Error('empty reply');
 
   // 外出（D-254）：按说话人分段——旁白、纸条、多人场里的每个人各一条；一个人的一段再按「一个动作 + 一段话」拆（D-256）
