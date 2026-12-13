@@ -1,4 +1,5 @@
 import type { MingCuteName } from '@/components/mingcute';
+import { VOICE_INPUT } from '@/lib/web-shell';
 
 /**
  * 手机壳桌面的 App 注册表（D-020/D-021/D-026：MingCute 图标；D-100 纸面起图块白底 + ink 图标，糖果双色下线）。
@@ -75,4 +76,9 @@ export const DEFAULT_DOCK = ['messages', 'outing', 'dating', 'settings'];
 
 export function appById(id: string): DesktopApp | undefined {
   return DESKTOP_APPS.find((a) => a.id === id);
+}
+
+/** 这个 App 现在摆不摆上桌面（D-278）：网页版还没接上电话，接好之前不摆图标 */
+export function appOnDesktop(id: string): boolean {
+  return Boolean(appById(id)) && (VOICE_INPUT || id !== 'phone');
 }

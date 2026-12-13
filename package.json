@@ -16,7 +16,8 @@
     "eleven-voices": "node ./scripts/eleven-voices.mjs",
     "voice-samples": "node ./scripts/voice-samples-manifest.mjs",
     "update:production": "node ./scripts/release-update.mjs production",
-    "update:preview": "node ./scripts/release-update.mjs preview"
+    "update:preview": "node ./scripts/release-update.mjs preview",
+    "release:web": "node ./scripts/release-web.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/outfit": "^0.4.3",

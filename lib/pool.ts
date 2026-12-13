@@ -63,10 +63,10 @@ export async function publishCharacter(c: Character): Promise<boolean> {
 export const POOL_MAX_CHARS = 200_000;
 
 /**
- * 入池前整理（D-203）：本机 file:// 的图片别的手机打不开——传记里这种图片块去掉；整份太大就不带传记（章节图片存储待 #36）。
+ * 入池前整理（D-203）：本机的图片（file://，网页版是本站 /_fs/ 下的，D-278）别的手机打不开——传记里这种图片块去掉；整份太大就不带传记（章节图片存储待 #36）。
  */
 export function poolPayload(c: Character): Record<string, unknown> {
-  const chapters = c.chapters?.map((ch) => ({ ...ch, blocks: ch.blocks.filter((b) => b.type === 'text' || !b.uri.startsWith('file:')) }));
+  const chapters = c.chapters?.map((ch) => ({ ...ch, blocks: ch.blocks.filter((b) => b.type === 'text' || !/^file:|\/_fs\//.test(b.uri)) }));
   const data: Record<string, unknown> = { ...c, shared: undefined, chapters };
   if (JSON.stringify(data).length > POOL_MAX_CHARS) {
     console.warn('[pool] 角色数据太大，不带传记上传：', c.id);

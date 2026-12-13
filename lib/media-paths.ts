@@ -17,8 +17,9 @@ const DOC_PREFIX_RE = /file:\/\/\/[^"\\]*?\/Documents\//g;
 /** 把一个 cache / 任意 file:// 图片拷进 documentDirectory/<subdir>/，返回新路径；拷不动就原样返回 */
 export async function copyIntoDocuments(uri: string, subdir: 'photos' | 'portraits' | 'story'): Promise<string> {
   const root = FileSystem.documentDirectory;
-  if (!root || !uri.startsWith('file:') || uri.startsWith(root)) return uri;
-  const ext = (uri.split('?')[0].split('.').pop() ?? 'jpg').toLowerCase().slice(0, 5);
+  // 网页上（D-278）选图拿到的是 blob: / data:，页面一关就没了，同样要拷进来
+  if (!root || !/^(file|blob|data):/.test(uri) || uri.startsWith(root)) return uri;
+  const ext = uri.startsWith('file:') ? (uri.split('?')[0].split('.').pop() ?? 'jpg').toLowerCase().slice(0, 5) : 'jpg';
   const dir = `${root}${subdir}/`;
   const to = `${dir}${uid('img')}.${/^[a-z0-9]+$/.test(ext) ? ext : 'jpg'}`;
   try {

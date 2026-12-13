@@ -13,12 +13,15 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { CONFIG } from '@/core/config';
 import type { Lang } from '@/lib/i18n';
 import { secureStorage } from '@/lib/secure-storage';
+import { isOuterFrame } from '@/lib/web-shell';
 
 export const SUPABASE_URL = CONFIG.supabaseUrl;
 export const SUPABASE_ANON_KEY = CONFIG.supabaseAnonKey;
 
 /** env 里配好了 Supabase 才可用；没配时设置页显示引导，其他一切照旧 */
 export function authConfigured(): boolean {
+  // 网页版外面那层手机框不碰账号（D-278）：登录状态只归框里的那一份管
+  if (isOuterFrame) return false;
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 }
 

@@ -36,6 +36,9 @@ const MAPPING = {
   lock: 'lock',
   'lock.open': 'lock-open',
   paperplane: 'send',
+  'play.fill': 'play-arrow',
+  'pause.fill': 'pause',
+  'arrow.up.circle.fill': 'arrow-circle-up',
 } satisfies IconMapping;
 
 /**

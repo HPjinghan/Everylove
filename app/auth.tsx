@@ -194,6 +194,8 @@ export default function AuthScreen() {
                 : t('换手机，TA 们也都还在。')}
           </Text>
 
+          {/* 网页上先只有邮箱（D-278）：Apple 登录在浏览器里是另一套跳转，还没配 */}
+          {Platform.OS === 'web' ? null : (<>
           <Pressable
             style={({ pressed }) => [styles.appleBtn, busy && styles.dim, pressed && !busy && styles.pressed]}
             disabled={busy}
@@ -210,6 +212,7 @@ export default function AuthScreen() {
             <Text style={styles.orText}>{t('或用邮箱')}</Text>
             <View style={styles.orLine} />
           </View>
+          </>)}
 
           <Input
             style={styles.input}

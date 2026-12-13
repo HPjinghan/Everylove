@@ -103,3 +103,16 @@ Expo Go 跑不了的原生能力（分享扩展、之后的实时语音 / 远程
 - **安装**：构建页的二维码 / 链接在 iPhone 上打开即装。bundle id 与正式包相同，和 TestFlight 装的那个不能共存：先删旧的再装，本机存档会丢，登录后从云端恢复。
 - **跑起来**：项目目录 `npx expo start`（默认就是 dev build 模式，Metro 读 `.env.local`）→ 相机扫码在 dev build 里打开；局域网不通加 `--tunnel`。改 JS 热重载；**动了原生依赖 / app.json 插件要重新打 dev build**。
 - **对别人的影响**：装了 expo-dev-client 后 `npx expo start` 默认连 dev build，Expo Go 试装要 `npx expo start --go`（或终端里按 `s` 切换）；production 的 release 构建不含 dev client，下一次 TestFlight 包照常打，不用为它单独 build。
+
+## 5. 网页版（D-278）
+
+同一套代码另出一份网页，发到 EAS Hosting。和热更一样只动 JS，不用 build。
+
+- **本机开发**：`npm run web`（127.0.0.1:8081）。宽屏浏览器里会看到页面中间一部手机框；开发构建的控制台有 `__everylove`（要在框里那一份里用：开发者工具的上下文选 iframe）。
+- **发布**：`npm run release:web` → 工作区干净 → 只带 Supabase 公开配置打包到 `dist-web/` → 扫 key（`.env.local` 的每个值与常见前缀，有就中止）→ `eas deploy` 发到一个预览地址（每次一个新地址，旧的还在）。看过没问题再 `npm run release:web -- --prod` 换到正式地址。`-- --no-deploy` 只打包和扫描；`-- --dirty` 跳过工作区检查。
+- **第一次发之前**：
+  1. 部署带跨域放行的 `ai` 函数：`npx supabase@latest functions deploy ai --project-ref <ref>`（要 `SUPABASE_ACCESS_TOKEN`）。App 的请求不带来源、不受影响；退回 = 从上一个提交重新部署这个函数。
+  2. 第一次 `eas deploy` 会定下项目在 EAS Hosting 上的子域名。它要对得上 `supabase/functions/_shared/cors.ts` 里放行的地址——对不上就把完整来源（`https://xxx.expo.app`，逗号分隔）填进 Supabase Secrets 的 `WEB_ORIGINS`，不用改代码。
+  3. 发码邮件走 Supabase 内置邮件服务，量很小；公开之前配 SMTP（D-163）。
+- **清单的 `id` 不要改**（`public/manifest.json`）：改了，已经加到主屏幕的人会被当成另一个 App。`public/sw.js` 里的缓存名同理——改名 = 所有人本机存的照片、立绘、语音都找不到。
+- **真机要看的**（模拟不出来）：iPhone Safari 里键盘升起时输入栏是否贴着键盘；加到主屏幕后是否全屏、状态栏与底部横条的留白；主屏幕那一份和 Safari 里的存档是分开的（在哪边登录的就在哪边）。

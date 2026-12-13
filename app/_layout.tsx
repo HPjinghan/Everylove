@@ -16,6 +16,7 @@ import '@/features';
 
 import { SheetHost } from '@/components/action-sheet';
 import { ToastHost } from '@/components/toast';
+import { shouldFrame, WebPhoneFrame } from '@/components/web-frame';
 import { applyTheme, Romance } from '@/constants/theme';
 import { runJobs } from '@/core/jobs';
 import { currentChatProvider } from '@/core/providers';
@@ -69,7 +70,12 @@ export const unstable_settings = {
   anchor: 'index',
 };
 
-export default function RootLayout() {
+/** 网页版（D-278）：宽屏的浏览器里外面这一份只画手机框，App 在框里的那一份启动；手机上和 App 里直接就是 App */
+export default function Root() {
+  return shouldFrame ? <WebPhoneFrame /> : <RootLayout />;
+}
+
+function RootLayout() {
   const hydrated = useHydrated();
   // 设计系统字体（D-265）：Outfit 管数字与拉丁标签；加载失败也放行（回落系统字体）
   const [fontsReady, fontError] = useFonts({ Outfit_500Medium, Outfit_600SemiBold });

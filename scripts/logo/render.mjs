@@ -55,5 +55,10 @@ const scratch = process.env.TEMP ?? process.env.TMPDIR ?? '.';
 render(iconSvg(), 1024, path.join(OUT, 'icon.png'));
 render(iconSvg(), 96, path.join(OUT, 'favicon.png'));
 render(splashSvg(), 600, path.join(OUT, 'splash-icon.png'));
+// 网页版（D-278）：加到主屏幕的图标（iPhone 用 180 那张）与清单里的两张
+const WEB = path.join(PROJECT, 'public');
+render(iconSvg(), 180, path.join(WEB, 'apple-touch-icon.png'));
+render(iconSvg(), 192, path.join(WEB, 'icon-192.png'));
+render(iconSvg(), 512, path.join(WEB, 'icon-512.png'));
 // 启动页预览：纸面粉底上看一眼
 render(svg(`<rect width="1024" height="1024" fill="${paper}"/>${mark({ letters: ink, heartFill: primary, tickFill: primary })}`), 256, path.join(scratch, 'splash-preview.png'));

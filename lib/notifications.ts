@@ -79,3 +79,12 @@ export async function cancelScheduled(notifId?: string) {
     // ignore
   }
 }
+
+/** 全部取消（重置数据时用） */
+export async function cancelAllScheduled(): Promise<void> {
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {
+    // ignore
+  }
+}

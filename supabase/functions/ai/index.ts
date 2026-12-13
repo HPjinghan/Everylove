@@ -51,6 +51,7 @@ import {
   type WalletView,
 } from '../_shared/economy.ts';
 import { SAMPLE_LINES, SAMPLE_VOICES } from '../_shared/voice-sample-lines.ts';
+import { withCors } from '../_shared/cors.ts';
 import { samplePath, SAMPLES_BUCKET, type SampleLang } from '../_shared/voice-samples.ts';
 
 const QIANFAN_KEY = Deno.env.get('QIANFAN_API_KEY') ?? '';
@@ -632,7 +633,7 @@ function earlyUpstream(service: string, body: Rec): { response: Promise<Response
   return { response, abort };
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   try {
     const user = await caller(req);
@@ -780,4 +781,7 @@ Deno.serve(async (req) => {
     console.error('[ai] internal error:', e);
     return json({ error: 'internal' }, 500);
   }
-});
+}
+
+// 网页版（D-278）：浏览器来的请求过一层跨域放行；App 的请求不带 Origin，原样走
+Deno.serve((req) => withCors(req, handle));

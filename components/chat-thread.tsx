@@ -38,6 +38,8 @@ import Animated, { FadeInUp, interpolate, useAnimatedStyle, useSharedValue, with
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, ConfirmSheet, showAlert, type SheetAction } from '@/components/action-sheet';
+import { enterToSend, useAutoGrow } from '@/components/web-input';
+import { VOICE_INPUT } from '@/lib/web-shell';
 import { CardShell } from '@/components/card-bubble';
 import { CharAvatar } from '@/components/char-avatar';
 import { noteComposing } from '@/components/composing';
@@ -74,7 +76,8 @@ export const RECALL_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** 会话里照片的边长 */
 const PHOTO = 220;
 /** 新消息入场：从下方 10px 淡入升起（倒置列表里格子与列表各翻一次，方向不变） */
-const BUBBLE_ENTER = FadeInUp.duration(240).withInitialValues({ transform: [{ translateY: 10 }] });
+// 网页上不做（D-278）：倒置列表里入场动画会把格子留成悬空的，新气泡叠在上一条上面
+const BUBBLE_ENTER = Platform.OS === 'web' ? undefined : FadeInUp.duration(240).withInitialValues({ transform: [{ translateY: 10 }] });
 
 /** 输入框最多长到几行高，再多就在框里滚（D-229） */
 const INPUT_MAX_LINES = 5;
@@ -167,7 +170,6 @@ function VoiceBubble({
   const [playing, setPlaying] = useState(false);
   const player = useAudioPlayer(null);
   const character = characterId ? findCharacter(characterId) : undefined;
-  const canSpeak = Boolean(character) && ttsReady();
   // 同一时间只放一条（D-196）：这条的「停」——被别的语音抢走时也走它
   const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stop = useRef(() => {
@@ -180,6 +182,8 @@ function VoiceBubble({
   }).current;
 
   const onPress = async () => {
+    // 能不能出声在按下那一刻问：登录状态是启动后才读到的，渲染时问会把「还没读到」记一辈子
+    const canSpeak = Boolean(character) && ttsReady();
     if (!canSpeak || status === 'failed') {
       setOpen((v) => !v);
       return;
@@ -232,7 +236,7 @@ function VoiceBubble({
           <Text style={styles.voiceHint}>
             {status === 'failed'
               ? t('语音暂时没接通')
-              : canSpeak && status === 'loading'
+              : status === 'loading'
                 ? t('TA 在开嗓…')
                 : t('看文字')}
           </Text>
@@ -544,6 +548,7 @@ export function ChatThread({
   }
   const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
   const inputRef = useRef<TextInput>(null);
+  useAutoGrow(inputRef, draft, INPUT_LINE_H * INPUT_MAX_LINES + 20);
   const [viewingShot, setViewingShot] = useState<ViewerShot | null>(null);
   const [extrasOpen, setExtrasOpen] = useState(false);
   // 长按消息的动作卡与删除确认（D-160：纸面底部卡，不用系统弹窗）
@@ -820,7 +825,7 @@ export function ChatThread({
                 <MingCute name={extrasOpen ? 'close' : 'plus'} size={Space.iconBar} color={extrasOpen ? Romance.accent : iconColor} />
               </Pressable>
             ) : null}
-            {onSendVoice ? (
+            {onSendVoice && VOICE_INPUT ? (
               <Pressable onPress={toggleRecord} hitSlop={6} style={styles.barBtn} disabled={inputDisabled} accessibilityLabel={t('录语音')}>
                 <MingCute name="mic" size={Space.iconBar} color={iconColor} />
               </Pressable>
@@ -869,6 +874,8 @@ export function ChatThread({
               onSubmitEditing={send}
               returnKeyType="send"
               submitBehavior="submit"
+              enterKeyHint="send"
+              onKeyPress={enterToSend(send)}
             />
             {hasDraft ? (
               <Pressable onPress={send} hitSlop={8} style={styles.sendBtn} accessibilityLabel={t('发送')}>

@@ -6,8 +6,11 @@
  * 上游 key 只在开发构建生效（D-183 `devOnly`）：production 构建就算环境里有也当没有，永远走代理；热更用 scripts/release-update.mjs 剥 key + 扫 bundle。
  */
 
-/** 只在开发构建（__DEV__）返回值；production 构建一律空串。node（测试）里没有 __DEV__，当开发 */
-const devOnly = (v: string | undefined): string => (typeof __DEV__ === 'boolean' && !__DEV__ ? '' : (v ?? ''));
+/** 网页版（D-278）：浏览器不让页面直连上游（跨域），key 也不该进网页——网页里上游 key 一律当没有，永远走代理。EXPO_OS 由打包器按平台写死 */
+const onWeb = process.env.EXPO_OS === 'web';
+
+/** 只在开发构建（__DEV__）返回值；production 构建与网页一律空串。node（测试）里没有 __DEV__，当开发 */
+const devOnly = (v: string | undefined): string => (onWeb || (typeof __DEV__ === 'boolean' && !__DEV__) ? '' : (v ?? ''));
 
 export const CONFIG = {
   /* ── 聊天引擎（D-069：引擎与 key 只从工程配置读） ── */

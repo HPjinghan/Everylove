@@ -45,6 +45,7 @@ import { t } from '@/lib/i18n';
 import { refreshSharedPool } from '@/lib/pool';
 import { chaptersForBond } from '@/lib/story';
 import { voiceRepliesAllowed, voiceRepliesOn } from '@/lib/traffic';
+import { VOICE_INPUT } from '@/lib/web-shell';
 import { showToast } from '@/components/toast';
 import { alertNoVoice, micGate } from '@/components/voice-gate';
 import { findCharacter, meForCharacter, useAppStore } from '@/store/app-store';
@@ -251,9 +252,11 @@ export default function BondScreen() {
             </View>
           </View>
         </Pressable>
-        <Pressable onPress={startCall} hitSlop={10} style={styles.headerAction}>
-          <MingCute name="phoneSimple" size={22} color={Romance.ink} />
-        </Pressable>
+        {VOICE_INPUT ? (
+          <Pressable onPress={startCall} hitSlop={10} style={styles.headerAction}>
+            <MingCute name="phoneSimple" size={22} color={Romance.ink} />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* 升级时刻（D-208）：她正看着时升级才演 */}

@@ -7,7 +7,7 @@
  */
 
 import Constants from 'expo-constants';
-import * as Notifications from 'expo-notifications';
+import { cancelAllScheduled } from '@/lib/notifications';
 import { Children, Fragment, isValidElement, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -258,7 +258,7 @@ export default function MeScreen() {
         text: t('重置'),
         style: 'destructive',
         onPress: async () => {
-          await Notifications.cancelAllScheduledNotificationsAsync();
+          await cancelAllScheduled();
           useAppStore.getState().resetAll();
           router.replace('/onboarding');
         },
