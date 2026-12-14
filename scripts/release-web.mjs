@@ -7,6 +7,7 @@
  * 3. 扫 dist-web 里有没有 .env.local 的任何一个 key 值、或 sk-ant- / bce-v3 / sk_ 这类前缀——有就中止，不发；
  * 4. eas deploy 把这份 dist-web 发到 EAS Hosting。
  * --dirty 跳过第 1 步（自担风险）；--no-deploy 只打包和扫描、不发（本机看一眼：npx serve -s dist-web）。
+ * 第一次发要给项目定子域名：--dev-domain=名字（之后的地址都是 名字.expo.app / 名字--部署号.expo.app，定了不用再带）。
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -16,6 +17,7 @@ const args = process.argv.slice(2);
 const dirtyOk = args.includes('--dirty');
 const prod = args.includes('--prod');
 const deploy = !args.includes('--no-deploy');
+const devDomain = args.find((a) => /^--dev-domain=[a-z0-9-]+$/.test(a));
 const OUT = 'dist-web';
 const KEEP = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY'];
 
@@ -77,4 +79,4 @@ console.log(`${OUT} 干净（扫了 ${files.length} 个文件、${secrets.length
 /* 5. 发布（eas-cli 只读环境变量里的 EXPO_TOKEN，不读 .env.local：这里替它带上） */
 if (!deploy) process.exit(0);
 if (!env.EXPO_TOKEN && kv.EXPO_TOKEN) env.EXPO_TOKEN = kv.EXPO_TOKEN;
-sh(`npx eas-cli@latest deploy --export-dir ${OUT} --non-interactive${prod ? ' --prod' : ''}`, env);
+sh(`npx eas-cli@latest deploy --export-dir ${OUT} --non-interactive${prod ? ' --prod' : ''}${devDomain ? ' ' + devDomain : ''}`, env);
