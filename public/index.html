@@ -50,6 +50,44 @@
         height: 100%;
         flex: 1;
       }
+      /* 手机横过来不把界面摊开（D-279）：盖一张白纸，上面只有一部正在竖回去的手机；竖回来 App 原样还在。
+         按宽高比认横屏、不用 orientation——有的浏览器键盘升起会把竖着的页面挤得比宽还矮，那不算横屏；
+         平板与电脑不走这里（它们有手机框） */
+      #turn {
+        display: none;
+      }
+      @media (pointer: coarse) and (min-aspect-ratio: 13/9) and (max-height: 500px) {
+        #turn {
+          display: flex;
+          position: fixed;
+          inset: 0;
+          z-index: 2147483647;
+          align-items: center;
+          justify-content: center;
+          background: #ffffff;
+        }
+        #turn svg {
+          animation: turn 2.4s ease-in-out infinite;
+        }
+        #root {
+          visibility: hidden;
+        }
+      }
+      @keyframes turn {
+        0%,
+        20% {
+          transform: rotate(-90deg);
+        }
+        60%,
+        100% {
+          transform: rotate(0deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #turn svg {
+          animation: none;
+        }
+      }
     </style>
     <script>
       // 键盘升起时手机浏览器不改页面高度、只把页面往上推：这里把高度钉在看得见的那一块上，输入栏就贴着键盘
@@ -72,5 +110,12 @@
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
+    <!-- 颜色 = 主题里的墨色（constants/theme.ts 的 ink） -->
+    <div id="turn" aria-hidden="true">
+      <svg width="56" height="96" viewBox="0 0 56 96" fill="none" stroke="#262022" stroke-width="3" stroke-linecap="round">
+        <rect x="2" y="2" width="52" height="92" rx="12" />
+        <path d="M22 84h12" />
+      </svg>
+    </div>
   </body>
 </html>

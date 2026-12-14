@@ -108,7 +108,7 @@ Expo Go 跑不了的原生能力（分享扩展、之后的实时语音 / 远程
 
 同一套代码另出一份网页，发到 EAS Hosting。和热更一样只动 JS，不用 build。
 
-- **本机开发**：`npm run web`（127.0.0.1:8081）。宽屏浏览器里会看到页面中间一部手机框；开发构建的控制台有 `__everylove`（要在框里那一份里用：开发者工具的上下文选 iframe）。
+- **本机开发**：`npm run web`（127.0.0.1:8081）。电脑上会看到页面中间一部手机（窗口小了整部等比缩小）；开发构建的控制台有 `__everylove`（要在框里那一份里用：开发者工具的上下文选 iframe）。
 - **发布**：`npm run release:web` → 工作区干净 → 只带 Supabase 公开配置打包到 `dist-web/` → 扫 key（`.env.local` 的每个值与常见前缀，有就中止）→ `eas deploy` 发到一个预览地址（每次一个新地址，旧的还在）。看过没问题再 `npm run release:web -- --prod` 换到正式地址。`-- --no-deploy` 只打包和扫描；`-- --dirty` 跳过工作区检查。
 - **第一次发之前**：
   1. 部署带跨域放行的 `ai` 函数：`npx supabase@latest functions deploy ai --project-ref <ref>`（要 `SUPABASE_ACCESS_TOKEN`）。App 的请求不带来源、不受影响；退回 = 从上一个提交重新部署这个函数。
