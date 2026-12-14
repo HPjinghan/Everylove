@@ -110,9 +110,10 @@ Expo Go 跑不了的原生能力（分享扩展、之后的实时语音 / 远程
 
 - **本机开发**：`npm run web`（127.0.0.1:8081）。电脑上会看到页面中间一部手机（窗口小了整部等比缩小；把窗口拖成手机大小就铺满）；开发构建的控制台有 `__everylove`（要在框里那一份里用：开发者工具的上下文选 iframe）。
 - **发布**：`npm run release:web` → 工作区干净 → 只带 Supabase 公开配置打包到 `dist-web/` → 扫 key（`.env.local` 的每个值与常见前缀，有就中止）→ `eas deploy` 发到一个预览地址（每次一个新地址，旧的还在）。看过没问题再 `npm run release:web -- --prod` 换到正式地址。`-- --no-deploy` 只打包和扫描；`-- --dirty` 跳过工作区检查。
-- **第一次发之前**：
-  1. 部署带跨域放行的 `ai` 函数：`npx supabase@latest functions deploy ai --project-ref <ref>`（要 `SUPABASE_ACCESS_TOKEN`）。App 的请求不带来源、不受影响；退回 = 从上一个提交重新部署这个函数。
-  2. 第一次发要带 `-- --dev-domain=名字` 定下项目在 EAS Hosting 上的子域名。它要对得上 `supabase/functions/_shared/cors.ts` 里放行的地址——对不上就把完整来源（`https://xxx.expo.app`，逗号分隔）填进 Supabase Secrets 的 `WEB_ORIGINS`，不用改代码。
-  3. 发码邮件走 Supabase 内置邮件服务，量很小；公开之前配 SMTP（D-163）。
+- **一次性配置已做完**（2026-12-14）：
+  1. 带跨域放行的 `ai` 函数已部署：`npx supabase@latest functions deploy ai --project-ref <ref> --yes`（要 `SUPABASE_ACCESS_TOKEN`；CLI 部署线上要带 `--yes`，Claude 这头先问过再带）。App 的请求不带来源、不受影响；退回 = 从上一个提交重新部署这个函数。以后只有动了 `supabase/functions/` 才要再部署。
+  2. 项目在 EAS Hosting 上的子域名定为 `ringring-app`（第一次发时带 `-- --dev-domain=ringring-app` 定的，之后不用再带）。`supabase/functions/_shared/cors.ts` 放行的就是它；换子域名或绑自己的域名时把完整来源（`https://xxx`，逗号分隔）填进 Supabase Secrets 的 `WEB_ORIGINS`，不用改代码。
+- **公开之前还要做的**：发码邮件现在走 Supabase 内置邮件服务，量很小，要配 SMTP（D-163）；防刷怎么做见 OPEN_QUESTIONS #49。
+- **发布记录**：2026-12-14 预览地址 `https://ringring-app--q02akwy9ns.expo.app`（到 51fbd31：D-278～D-280）；正式地址 `ringring-app.expo.app` 还没换。
 - **清单的 `id` 不要改**（`public/manifest.json`）：改了，已经加到主屏幕的人会被当成另一个 App。`public/sw.js` 里的缓存名同理——改名 = 所有人本机存的照片、立绘、语音都找不到。
 - **真机要看的**（模拟不出来）：iPhone Safari 里键盘升起时输入栏是否贴着键盘；加到主屏幕后是否全屏、状态栏与底部横条的留白；主屏幕那一份和 Safari 里的存档是分开的（在哪边登录的就在哪边）。

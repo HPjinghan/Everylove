@@ -322,7 +322,7 @@
   - **AI 取路**：网页里上游 key 一律当没有，永远走服务端代理（浏览器不让页面直连上游，网页的包谁都能下载来看）。代理 `ai` 函数放行自己的网页来源：本机预览、EAS Hosting 上这个项目的地址、Secrets `WEB_ORIGINS`；App 的请求不带来源，不受影响。
   - **本机文件**：浏览器没有文件系统——照片、立绘、TA 的语音存进浏览器的 Cache Storage，地址是本站 `/_fs/…`，由 `sw.js` 按地址答出来（Safari 放音频要分段取，也答），App 里存路径、读路径的代码不变。存档仍在 localStorage（上限约 5 MB，聊久了要换成 IndexedDB，还没做）。
   - **网页上先不摆的**：她的麦克风与电话（浏览器录出来的格式识别那头不认）——会话里的麦克风键、顶栏的电话键、桌面的电话图标收起；Apple 登录（浏览器里是另一套跳转，要另配）——登录只留邮箱验证码；通知——TA 主动找她只在她开着页面时落进会话，页面关着叫不到她，要等第二步的服务器推送；系统分享「转给他」、内购、震动。
-  - **发布**：`npm run release:web`，和热更同一套规矩——工作区干净 → 只带 Supabase 公开配置打包 → 扫 key → 发到 EAS Hosting 的预览地址；`-- --prod` 换到正式地址。开发时 `npm run web`。
+  - **发布**：`npm run release:web`，和热更同一套规矩——工作区干净 → 只带 Supabase 公开配置打包 → 扫 key → 发到 EAS Hosting 的预览地址；`-- --prod` 换到正式地址。项目的子域名是 `ringring-app`（`ringring` 被别人占了）：正式地址 `ringring-app.expo.app`，每次发布另有一个 `ringring-app--<部署号>.expo.app`；预览地址不公开宣传，但知道地址的人都能打开。开发时 `npm run web`。
 - **理由**：网页不用过审，能把一个 TA 变成一条链接发出去；加到主屏幕后没有地址栏、能收推送，主动性保得住——成败看缔结的人里有多少真的加了，所以先并行、看了数再定谁是主渠道（OPEN_QUESTIONS #49）。
 - **代码**：`public/`（页面模板 / 清单 / 图标 / `sw.js`）、`components/web-frame*.tsx`、`lib/web-shell.ts`、`components/web-input.ts`、`lib/notifications.web.ts`、`scripts/web/file-system-shim.js`、`metro.config.js`、`scripts/release-web.mjs`、`supabase/functions/_shared/cors.ts`
 - **编号**：D-278、D-279、D-280
