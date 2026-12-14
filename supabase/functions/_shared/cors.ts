@@ -5,8 +5,8 @@
  */
 
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-/** EAS Hosting：正式地址 `<名字>.expo.app`，每次部署另有一个 `<名字>--<部署号>.expo.app` */
-const HOSTED = /^https:\/\/(ringring|everylove)(--[a-z0-9-]+)?\.expo\.app$/;
+/** EAS Hosting：项目的子域名是 ringring-app——正式地址 `ringring-app.expo.app`，每次部署另有一个 `ringring-app--<部署号>.expo.app` */
+const HOSTED = /^https:\/\/ringring-app(--[a-z0-9]+)?\.expo\.app$/;
 const EXTRA = (Deno.env.get('WEB_ORIGINS') ?? '')
   .split(',')
   .map((s) => s.trim().replace(/\/+$/, ''))
