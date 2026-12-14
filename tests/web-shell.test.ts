@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fitScale, isPhoneScreen, PHONE } from '@/lib/web-shell';
+import { fitScale, isPhoneScreen, isPhoneSizedWindow, PHONE } from '@/lib/web-shell';
 
 /** 网页版的手机框（D-279）：浏览器窗口怎么拉，框都是手机的比例、整部放得下 */
 describe('fitScale', () => {
@@ -44,5 +44,24 @@ describe('isPhoneScreen', () => {
 
   it('平板套框', () => {
     expect(isPhoneScreen({ screenW: 820, screenH: 1180, coarse: true, ua: 'Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X)' })).toBe(false);
+  });
+});
+
+/** 窗口本身是普通手机的大小就铺满（D-280），别的大小才另画一部手机 */
+describe('isPhoneSizedWindow', () => {
+  it.each([[360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [400, 800]])('%i × %i：铺满', (w, h) => {
+    expect(isPhoneSizedWindow(w, h)).toBe(true);
+  });
+
+  it.each([
+    [844, 390], // 横着
+    [400, 500], // 太矮
+    [400, 1300], // 太长
+    [600, 1200], // 太宽
+    [820, 1180], // 平板
+    [1920, 1080],
+    [300, 600], // 太窄
+  ])('%i × %i：另画一部手机', (w, h) => {
+    expect(isPhoneSizedWindow(w, h)).toBe(false);
   });
 });

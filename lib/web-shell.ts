@@ -1,5 +1,5 @@
 /**
- * 网页版（D-278 / D-279）：这一份页面是不是「只画手机框的外面那一份」，以及那部手机画多大。
+ * 网页版（D-278～D-280）：这一份页面是不是「只画手机框的外面那一份」，以及那部手机画多大。
  * 手机以外的设备（电脑、平板）上页面开两份：外面一份画框，框里的 iframe 再开一次自己、那一份才是 App（components/web-frame.web.tsx）。
  * 外面那一份不该碰登录状态、不该跑任何任务——按这个判断让开。App（iOS）与测试里恒为 false。
  */
@@ -17,6 +17,14 @@ const PHONE_MAX_SHORT_SIDE = 600;
 export function isPhoneScreen(d: { screenW: number; screenH: number; coarse: boolean; ua: string }): boolean {
   const touch = d.coarse || /Mobi|Android|iPhone|iPod/i.test(d.ua);
   return touch && Math.min(d.screenW, d.screenH) < PHONE_MAX_SHORT_SIDE;
+}
+
+/**
+ * 这块窗口本身是不是一部普通手机的大小（D-280）：竖着，宽 320～480，高是宽的 1.5～2.5 倍
+ * （从 360 × 640 的小屏到 430 × 932 的大屏都在里面）。是的话 App 直接铺满这块窗口，不再另画一部手机。
+ */
+export function isPhoneSizedWindow(winW: number, winH: number): boolean {
+  return winW >= 320 && winW <= 480 && winH >= winW * 1.5 && winH <= winW * 2.5;
 }
 
 /**
