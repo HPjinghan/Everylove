@@ -39,6 +39,7 @@ const MAPPING = {
   'play.fill': 'play-arrow',
   'pause.fill': 'pause',
   'arrow.up.circle.fill': 'arrow-circle-up',
+  globe: 'language',
 } satisfies IconMapping;
 
 /**

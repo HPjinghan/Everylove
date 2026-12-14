@@ -2,9 +2,10 @@
  * Onboarding（D-035；D-265 开机设置）：像给一部新手机做开机设置——一屏只问一件事，上方的信号格一格一格亮起来。
  * 语言 → 昵称（必填）→「更倾向于和什么样的人建立关系」（必选：既是全性向声明，也是交友推荐的口味过滤）
  * → 性别 / 称呼 / 职业（可跳过）；生日与完整设定在 设置 → 我的身份 里补充（D-222），也能为单个角色使用不同身份。
- * 语言步「已有账号？去登录」（D-096 → D-125：语言按钮正下方、outline 按钮）：换了手机的老用户直接登录把 TA 们接回来，
- * 不重走新手流（语言还没选，所以英 / 日 / 韩并排，D-222 去掉中文）。
- * 默认语言 English（D-125）：没选过语言的新装机一打开就是英文，语言按钮 English 排第一。
+ * 语言步（D-285）：顶上一个地球仪、不写字；点一门语言就地选中，这一屏的字当场换成它，再点「继续」往下——
+ * 不再把几门语言并排写在一个按钮上。底部「已有账号？登录」（D-096 → D-125，outline 按钮）：换了手机的老用户
+ * 直接登录把 TA 们接回来，不重走新手流。
+ * 默认语言 English（D-125）：没选过语言的新装机一打开就是英文、English 已经选着，语言按钮 English 排第一。
  * 重装回来的老用户（D-283）：登录留在钥匙串里、本机存档是空的——先等云端对一次账，接回来了直接进桌面；
  * 等不到（没网）才照常往下，之后存档一到这一页就让开，绝不拿新填的名字盖掉原来的资料。
  * 每一步的主按钮固定在底部（键盘起来就贴着键盘），左上「‹」回上一步，右上的语言胶囊回语言步（D-182）。
@@ -204,37 +205,48 @@ export default function OnboardingScreen() {
   let footer: React.ReactNode = null;
 
   if (step === 'lang') {
+    const chosen = getLang();
     body = (
       <>
-        <Text style={styles.question}>Language · 言語 · 언어</Text>
-        <View style={styles.options}>
-          {LANGS.map((l) => (
-            <Pressable
-              key={l.key}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
-              onPress={() => {
-                // 先记下一步再切语言：切语言会重挂整棵树
-                setStep('name');
-                useAppStore.getState().setLanguage(l.key);
-              }}>
-              <Text style={styles.optionText}>{l.label}</Text>
-              <IconSymbol name="chevron.right" size={14} color={Romance.faint} />
-            </Pressable>
-          ))}
+        <View style={styles.globe} accessible accessibilityRole="image" accessibilityLabel={t('语言')}>
+          <IconSymbol name="globe" size={GLOBE_SIZE} color={Romance.ink} />
+        </View>
+        <View style={styles.options} accessibilityRole="radiogroup">
+          {LANGS.map((l) => {
+            const on = chosen === l.key;
+            return (
+              <Pressable
+                key={l.key}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on, checked: on }}
+                style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.optionPressed]}
+                onPress={() => {
+                  // 就地选中：切语言会重挂整棵树，步子还在语言步（草稿里记着），这一屏的字跟着换
+                  if (!on) useAppStore.getState().setLanguage(l.key);
+                }}>
+                <Text style={styles.optionText}>{l.label}</Text>
+                {on ? (
+                  <View style={styles.check}>
+                    <IconSymbol name="checkmark" size={13} color={Romance.bg} />
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
         </View>
       </>
     );
-    footer = authConfigured() ? (
+    footer = (
       <>
-        <Text style={styles.signInHint}>Already have an account? · アカウントをお持ちの方 · 계정이 있으신가요?</Text>
-        <Button
-          label="Sign in · ログイン · 로그인"
-          variant="outline"
-          onPress={() => router.push({ pathname: '/auth', params: { restore: '1' } })}
-        />
+        <Button label={t('继续')} onPress={() => setStep('name')} />
+        {authConfigured() ? (
+          <>
+            <Text style={styles.signInHint}>{t('已有账号？')}</Text>
+            <Button label={t('登录')} variant="outline" onPress={() => router.push({ pathname: '/auth', params: { restore: '1' } })} />
+          </>
+        ) : null}
       </>
-    ) : null;
+    );
   } else if (step === 'name') {
     const ok = !!nickname.trim();
     body = (
@@ -327,6 +339,8 @@ export default function OnboardingScreen() {
 
 /** 这一屏比 App 里的页面多留一点边：一屏只有一件事 */
 const EDGE = Space.screen + 8;
+/** 语言步顶上的地球仪（D-285）：和别的步子的问句一样高 */
+const GLOBE_SIZE = 40;
 
 const styles = themed(() =>
   StyleSheet.create({
@@ -363,6 +377,7 @@ const styles = themed(() =>
       borderBottomWidth: Shape.borderStrong,
       borderBottomColor: Romance.ink,
     },
+    globe: { height: GLOBE_SIZE + 4, justifyContent: 'center', alignItems: 'flex-start' },
     options: { marginTop: 28, gap: Space.inlineLoose + 2 },
     option: {
       minHeight: 62,
