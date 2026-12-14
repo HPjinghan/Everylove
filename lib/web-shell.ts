@@ -48,9 +48,3 @@ export const isOuterFrame =
     coarse: window.matchMedia('(pointer: coarse)').matches,
     ua: navigator.userAgent,
   });
-
-/**
- * 网页版还没接上的：她的麦克风（语音消息）与电话——浏览器录出来的不是识别那头认的格式。
- * 接好之前这两个入口不摆（会话里的麦克风键、顶栏的电话键、桌面的电话图标）。
- */
-export const VOICE_INPUT = process.env.EXPO_OS !== 'web';

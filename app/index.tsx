@@ -43,7 +43,7 @@ import { Button } from '@/components/button';
 import { MingCute } from '@/components/mingcute';
 import { OutingWidget } from '@/components/outing-widget';
 import { WeatherWidget } from '@/components/weather-widget';
-import { appById, appOnDesktop, DEFAULT_DESKTOP_ORDER, type DesktopApp } from '@/constants/apps';
+import { appById, DEFAULT_DESKTOP_ORDER, type DesktopApp } from '@/constants/apps';
 import { CONTROL_FONT_SCALE, DISPLAY_FONT_SCALE, Elevation, Shape, Space, Type } from '@/constants/design';
 import { Wallpaper, useWallpaperPhoto } from '@/components/wallpaper';
 import { Fonts, Romance, serifFont, themed, withAlpha } from '@/constants/theme';
@@ -261,12 +261,12 @@ export default function Desktop() {
   const edgeDir = useRef(0);
 
   // Dock（D-044）：最多 4 个；不在注册表里的 id 直接丢弃
-  const dock = useMemo(() => storedDock.filter((id) => appOnDesktop(id)).slice(0, 4), [storedDock]);
+  const dock = useMemo(() => storedDock.filter((id) => appById(id)).slice(0, 4), [storedDock]);
 
   // 上架的 App（网格部分）：持久化顺序在前，注册表新增的自动补到末尾（升级兼容）；Dock 里的不进网格
   const ids = useMemo(() => {
-    const known = storedOrder.filter((id) => appOnDesktop(id));
-    const missing = DEFAULT_DESKTOP_ORDER.filter((id) => appOnDesktop(id) && !known.includes(id));
+    const known = storedOrder.filter((id) => appById(id));
+    const missing = DEFAULT_DESKTOP_ORDER.filter((id) => !known.includes(id));
     return [...known, ...missing].filter((id) => !dock.includes(id));
   }, [storedOrder, dock]);
 

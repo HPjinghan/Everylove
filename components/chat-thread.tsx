@@ -39,7 +39,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, ConfirmSheet, showAlert, type SheetAction } from '@/components/action-sheet';
 import { enterToSend, useAutoGrow } from '@/components/web-input';
-import { VOICE_INPUT } from '@/lib/web-shell';
 import { CardShell } from '@/components/card-bubble';
 import { CharAvatar } from '@/components/char-avatar';
 import { noteComposing } from '@/components/composing';
@@ -56,6 +55,7 @@ import { cardKindOf } from '@/lib/chat';
 import { haptic } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { ASR_MAX_SECONDS, ASR_RECORDING } from '@/lib/media';
+import { asrReadyUri, micDeniedHint } from '@/lib/recording';
 import { synthesizeVoice, ttsReady } from '@/lib/tts';
 import type { ChatMessage } from '@/lib/types';
 import { findCharacter } from '@/store/app-store';
@@ -691,7 +691,8 @@ export function ChatThread({
     setRecording(false);
     const ms = Date.now() - recordStartAt.current;
     const uri = recorder.uri;
-    if (uri && ms >= 600) onSendVoice?.(uri, ms);
+    // 网页上浏览器录的不是识别认的格式，先转一道（D-281）；App 里原样
+    if (uri && ms >= 600) onSendVoice?.(await asrReadyUri(uri), ms);
   };
 
   /** 取消录音（D-223）：录错了直接丢掉，不发 */
@@ -711,7 +712,7 @@ export function ChatThread({
       if (micGate && !micGate()) return;
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        showAlert(t('需要麦克风权限'), t('在系统设置里允许录音后再试。'));
+        showAlert(t('需要麦克风权限'), micDeniedHint());
         return;
       }
       await audioSession.record();
@@ -825,7 +826,7 @@ export function ChatThread({
                 <MingCute name={extrasOpen ? 'close' : 'plus'} size={Space.iconBar} color={extrasOpen ? Romance.accent : iconColor} />
               </Pressable>
             ) : null}
-            {onSendVoice && VOICE_INPUT ? (
+            {onSendVoice ? (
               <Pressable onPress={toggleRecord} hitSlop={6} style={styles.barBtn} disabled={inputDisabled} accessibilityLabel={t('录语音')}>
                 <MingCute name="mic" size={Space.iconBar} color={iconColor} />
               </Pressable>

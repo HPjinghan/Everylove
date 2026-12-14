@@ -1042,6 +1042,7 @@ const en: Record<string, string> = {
   '长相': 'Looks',
   '小组件': 'Widgets',
   '在桌面上显示': 'Show on Home Screen',
+  '在浏览器里允许这个网页用麦克风后再试。': 'Allow this page to use the microphone in your browser, then try again.',
   // __EN_END__
 };
 
@@ -2051,6 +2052,7 @@ const ja: Record<string, string> = {
   '长相': '見た目',
   '小组件': 'ウィジェット',
   '在桌面上显示': 'ホーム画面に表示',
+  '在浏览器里允许这个网页用麦克风后再试。': 'ブラウザでこのページのマイクを許可してからもう一度。',
   // __JA_END__
 };
 
@@ -3044,6 +3046,7 @@ const ko: Record<string, string> = {
   '长相': '외모',
   '小组件': '위젯',
   '在桌面上显示': '홈 화면에 표시',
+  '在浏览器里允许这个网页用麦克风后再试。': '브라우저에서 이 페이지의 마이크를 허용한 뒤 다시 시도해 주세요.',
   // __KO_END__
 };
 

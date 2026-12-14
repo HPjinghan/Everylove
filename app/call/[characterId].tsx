@@ -36,6 +36,7 @@ import { describeAiError } from '@/lib/chat';
 import { getLang, t } from '@/lib/i18n';
 import { closeLive, createEar, createMouth, liveDuplex, liveVoiceReady, openLive, requestLivePermissions, setLiveRoute, type LiveEar, type LiveMouth, type SayResult, type Utterance } from '@/lib/live-voice';
 import { ASR_RECORDING, transcribeVoice } from '@/lib/media';
+import { asrReadyUri, micDeniedHint } from '@/lib/recording';
 import { synthesizeVoice } from '@/lib/tts';
 import { findCharacter, useAppStore } from '@/store/app-store';
 import { audioSession } from '@/lib/audio-session';
@@ -286,7 +287,7 @@ export default function CallScreen() {
       }
       let text: string;
       try {
-        text = await transcribeVoice(uri, 'included');
+        text = await transcribeVoice(await asrReadyUri(uri), 'included');
       } catch {
         setNote(t('没听清，再说一遍？'));
         turnBusy.current = false;
@@ -361,7 +362,7 @@ export default function CallScreen() {
       }
       const granted = liveOn.current ? await requestLivePermissions() : (await AudioModule.requestRecordingPermissionsAsync()).granted;
       if (!granted) {
-        showAlert(t('需要麦克风权限'), t('在系统设置里允许录音后再试。'));
+        showAlert(t('需要麦克风权限'), micDeniedHint());
         router.back();
         return;
       }
@@ -455,7 +456,7 @@ export default function CallScreen() {
       error(code) {
         if (!alive.current) return;
         if (code === 'not-allowed') {
-          showAlert(t('需要麦克风权限'), t('在系统设置里允许录音后再试。'));
+          showAlert(t('需要麦克风权限'), micDeniedHint());
           hangUp();
           return;
         }
