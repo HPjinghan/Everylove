@@ -3,12 +3,12 @@
  * 创造列表行「编辑」带 edit=<id> 进来，全部字段回填。没带 id / 找不到就去新建。
  * 五个页签：基础（名字 / 性别 / 背景 / 恋爱类型 / 声音 / 谁能遇到）· 形象（立绘 / 画风 / 长相 / 主题色）·
  * 细节（其余设定）· 台词（开场 / 想做朋友 / 成为朋友后 / 人设 / 追法，可让 TA 重写）· 传记（按章写、每章设开放阶段）。
- * 底部只留一颗「保存修改」；换页签不丢输入（全部状态在一份表单里）。
+ * 底部只留一颗「保存修改」；换页签不丢输入（全部状态在一份表单里），也不丢进度（D-283：五栏一直挂着）。
  * 字段组在 components/character-fields.tsx，表单模型在 lib/character-form.ts。
  */
 
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -59,6 +59,23 @@ function LinesField({ label, placeholder, value, onChange }: { label: string; pl
     <Field label={label}>
       <Input value={value.join('\n')} onChangeText={(text) => onChange(text.split('\n'))} placeholder={placeholder} multiline maxLength={400} />
     </Field>
+  );
+}
+
+/**
+ * 页签的一栏（D-283）：五栏一直挂着，不在看的那几栏挪到屏幕外——立绘生成到一半、台词重写到一半切去别的页签再回来，
+ * 进度都还在；只有点了「保存修改」或离开这一页才算数。
+ */
+function Pane({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={active ? undefined : styles.parked}
+      pointerEvents={active ? 'auto' : 'none'}
+      aria-hidden={!active}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      {children}
+    </View>
   );
 }
 
@@ -126,7 +143,7 @@ function EditForm({ character }: { character: Character }) {
           <Segmented options={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} value={tab} onChange={setTab} />
         </View>
         <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {tab === 'basic' ? (
+          <Pane active={tab === 'basic'}>
             <View>
               <IdentityFields form={form} patch={patch} />
               <LoveStylePicker value={form.loveStyle} onChange={(loveStyle) => patch({ loveStyle })} />
@@ -142,14 +159,18 @@ function EditForm({ character }: { character: Character }) {
               />
               <VisibilityField form={form} patch={patch} />
             </View>
-          ) : null}
+          </Pane>
 
-          {tab === 'look' ? <LookFields form={form} patch={patch} /> : null}
+          <Pane active={tab === 'look'}>
+            <LookFields form={form} patch={patch} />
+          </Pane>
 
-          {tab === 'settings' ? <DetailFields form={form} patch={patch} /> : null}
+          <Pane active={tab === 'settings'}>
+            <DetailFields form={form} patch={patch} />
+          </Pane>
 
           {/* TA 的台词（D-094）：醒来时模型写好一份，这里可逐条改、可让 TA 重写 */}
-          {tab === 'lines' ? (
+          <Pane active={tab === 'lines'}>
             <View>
               <LinesField
                 label={t('开场白')}
@@ -196,10 +217,12 @@ function EditForm({ character }: { character: Character }) {
                 onPress={() => void rewriteLines()}
               />
             </View>
-          ) : null}
+          </Pane>
 
           {/* 传记（D-149）：按章写、每章设开放阶段；随角色一起保存 */}
-          {tab === 'story' ? <StoryEditor chapters={form.chapters} onChange={(chapters) => patch({ chapters })} character={{ artStyle: form.artStyle }} /> : null}
+          <Pane active={tab === 'story'}>
+            <StoryEditor chapters={form.chapters} onChange={(chapters) => patch({ chapters })} character={{ artStyle: form.artStyle }} />
+          </Pane>
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Space.screen) }]}>
@@ -221,6 +244,8 @@ const styles = themed(() =>
     content: { paddingHorizontal: 18, paddingBottom: 24 },
     tabs: { paddingHorizontal: 18, paddingTop: Space.inlineLoose },
     rewriteBtn: { marginTop: Space.cardX },
+    // 不在看的页签（D-283）：还挂着，只是挪到屏幕外、点不到
+    parked: { position: 'absolute', left: -10000, top: 0, width: '100%', opacity: 0 },
     footer: { paddingHorizontal: 18, paddingTop: Space.inline },
   })
 );

@@ -344,6 +344,44 @@ const CHAT_LANG_LINE: Record<Lang, string> = {
   ko: '- Always speak in natural spoken Korean, mostly informal (반말 위주의 자연스러운 한국어).',
 };
 
+/**
+ * 外出的（）描写里怎么指她（D-284）：她是「你」，不是「她」。写法按语言分，都是实测挑出来的——
+ * 中文原来那句十条里有五条写成「她」，点明「她就在你面前」并给一正一反两个例句后降到一条上下；
+ * 英文的例句必须是英文的（给中文例句，模型会照着把（）写成中文）；日 / 韩原来那句没出过问题，
+ * 一提「彼女 / 그녀」反而会写出来，所以原样不动。
+ */
+const HER_IN_PARENS: Record<Lang, string> = {
+  zh: 'inside （） she is always "you" (你 / you / 君 / 너), never third person (她 / she / her / 彼女 / 그녀) — （把杯子往你那边推了推）, never （把杯子往她那边推了推）',
+  en: 'inside （） she is always "you", never "she" or "her" — （slides the cup toward you）, never （slides the cup toward her）',
+  ja: '',
+  ko: '',
+};
+/** 一人场那一行 */
+export function outingParenLine(lang: Lang = getLang()): string {
+  const how = HER_IN_PARENS[lang];
+  return how
+    ? `- Inside （）, your own movements take no subject — never "I". She is the person in front of you: ${how}.`
+    : '- Inside （）, your own movements take no subject — never "I" — and she is "you", never "she": （低头笑了一下）.';
+}
+/** 多人场那半句（接在「一人一行」的写法后面） */
+export function sceneParenClause(lang: Lang = getLang()): string {
+  const how = HER_IN_PARENS[lang];
+  return how ? `the action takes no subject, and ${how}` : 'the action takes no subject and she is "you", never "she"';
+}
+
+/**
+ * 外出里别的语言（D-284）：地点的描写是中文写的笔记、旁白的记号也是中文，英文界面下旁白十次有九次跟着写成中文——
+ * 写明每一样都用哪门语言。中文界面不需要这一行。
+ */
+const OUTING_LANG_NAME: Partial<Record<Lang, string>> = { en: 'English', ja: 'Japanese', ko: 'Korean' };
+export function outingLanguageLines(lang: Lang = getLang()): string[] {
+  const name = OUTING_LANG_NAME[lang];
+  if (!name) return [];
+  return [
+    `- Everything you write is in ${name} — what is said, the （） descriptions and every ${NARRATOR_TOKEN}： line alike. The notes about the place are written in Chinese only because they are notes: never copy their language. Only the markers ${NARRATOR_TOKEN}： and ${NOTE_TOKEN}： stay exactly as written.`,
+  ];
+}
+
 /** 给任务类 prompt（记忆 / 看图 / 解析）用的语言名：「用{langName}写」 */
 export function langName(lang: Lang = getLang()): string {
   return lang === 'en' ? '英语（English）' : lang === 'ja' ? '日语（日本語）' : lang === 'ko' ? '韩语（한국어）' : '简体中文';

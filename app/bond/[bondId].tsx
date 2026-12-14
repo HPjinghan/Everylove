@@ -9,7 +9,7 @@
  */
 
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -49,6 +49,9 @@ import { showToast } from '@/components/toast';
 import { alertNoVoice, micGate } from '@/components/voice-gate';
 import { findCharacter, meForCharacter, useAppStore } from '@/store/app-store';
 
+/** 主页收起后多久算收完（D-283）：系统没回话时的兜底 */
+const PROFILE_CLOSE_MS = 500;
+
 /** Outfit 只给数字与拉丁（D-100）：生日这类可能带中文的值回落系统字体 */
 const LATIN = /^[\x20-\x7E]*$/;
 
@@ -71,6 +74,8 @@ export default function BondScreen() {
   const bond = useAppStore((s) => s.bonds.find((b) => b.id === bondId));
   const [typing, setTyping] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // 从主页去别的页（D-283）：等主页收完再走，这里记着要去哪
+  const afterProfile = useRef<(() => void) | null>(null);
   const [sheet, setSheet] = useState<ExtraSheet>(null);
   const messageCount = bond?.messages.length ?? 0;
   useEffect(() => {
@@ -206,13 +211,26 @@ export default function BondScreen() {
       )}
     </InfoRow>
   );
+  // 从主页去别的页（D-283）：主页是一张弹层，它还开着就压一页进去，新页会卡在弹层后面、哪儿也点不动。
+  // 先收起，等它收完（onDismiss；系统没回话就等一小会儿）再走。
+  const flushProfileNav = () => {
+    const go = afterProfile.current;
+    afterProfile.current = null;
+    go?.();
+  };
+  const leaveProfile = (go: () => void) => {
+    afterProfile.current = go;
+    setProfileOpen(false);
+    setTimeout(flushProfileNav, PROFILE_CLOSE_MS);
+  };
+
   // 传记与相册（D-181）：有供给才给入口，没有就只说没有（无供给不摆）
   const chapterCount = chaptersForBond(bond, { customCharacters, sharedPool }).length;
   const shotCount = album.filter((s) => s.characterId === character.id).length;
   infoRows.push(
     <InfoRow key="story" label={t('TA 的故事')}>
       {chapterCount ? (
-        <Pressable hitSlop={8} onPress={() => router.push({ pathname: '/story/[bondId]', params: { bondId: bond.id } } as never)}>
+        <Pressable hitSlop={8} onPress={() => leaveProfile(() => router.push({ pathname: '/story/[bondId]', params: { bondId: bond.id } } as never))}>
           <Text style={styles.infoLink}>{t('{n} 章 ›', { n: chapterCount })}</Text>
         </Pressable>
       ) : (
@@ -221,7 +239,7 @@ export default function BondScreen() {
     </InfoRow>,
     <InfoRow key="album" label={t('相册')}>
       {shotCount ? (
-        <Pressable hitSlop={8} onPress={() => router.push('/apps/album' as never)}>
+        <Pressable hitSlop={8} onPress={() => leaveProfile(() => router.push('/apps/album' as never))}>
           <Text style={styles.infoLink}>{t('{n} 张 ›', { n: shotCount })}</Text>
         </Pressable>
       ) : (
@@ -314,6 +332,7 @@ export default function BondScreen() {
         visible={profileOpen}
         animationType="slide"
         presentationStyle="pageSheet"
+        onDismiss={flushProfileNav}
         onRequestClose={() => setProfileOpen(false)}>
         <View style={styles.profile}>
           <View style={styles.profileHeader}>

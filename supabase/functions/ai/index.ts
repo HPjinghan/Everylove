@@ -292,7 +292,11 @@ function relaySse(r: Response, meter?: Meter): Promise<Response> | Response {
 
 async function relayJson(r: Response, meter?: Meter): Promise<Response> {
   const text = await r.text();
-  if (!r.ok) return json({ error: 'upstream', status: r.status, message: upstreamMessage(text) }, r.status);
+  if (!r.ok) {
+    // 上游报错记一行（哪个服务、状态码、上游的一句话；不带她发的内容），查问题时不用再猜
+    console.warn('[ai] upstream error', meter?.service ?? '', r.status, upstreamMessage(text));
+    return json({ error: 'upstream', status: r.status, message: upstreamMessage(text) }, r.status);
+  }
   const headers: Record<string, string> = { ...JSON_HEADERS };
   if (meter) {
     let data: unknown = null;

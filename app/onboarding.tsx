@@ -5,12 +5,14 @@
  * 语言步「已有账号？去登录」（D-096 → D-125：语言按钮正下方、outline 按钮）：换了手机的老用户直接登录把 TA 们接回来，
  * 不重走新手流（语言还没选，所以英 / 日 / 韩并排，D-222 去掉中文）。
  * 默认语言 English（D-125）：没选过语言的新装机一打开就是英文，语言按钮 English 排第一。
+ * 重装回来的老用户（D-283）：登录留在钥匙串里、本机存档是空的——先等云端对一次账，接回来了直接进桌面；
+ * 等不到（没网）才照常往下，之后存档一到这一页就让开，绝不拿新填的名字盖掉原来的资料。
  * 每一步的主按钮固定在底部（键盘起来就贴着键盘），左上「‹」回上一步，右上的语言胶囊回语言步（D-182）。
  * 草稿放模块级：选语言会让根布局整棵重挂（key 带语言），组件里的 state 留不住——之前选非默认语言要点两次就是这个。
  */
 
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -27,11 +29,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Field, Input } from '@/components/input';
+import { showToast } from '@/components/toast';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { CONTROL_FONT_SCALE, Shape, Space, Type } from '@/constants/design';
 import { Romance, themed } from '@/constants/theme';
-import { authConfigured } from '@/lib/auth';
+import { authConfigured, signedInSession } from '@/lib/auth';
 import { getLang, t, type Lang } from '@/lib/i18n';
+import { reconcileNow } from '@/lib/sync';
 import type { LovePref, UserProfile } from '@/lib/types';
 import { useAppStore } from '@/store/app-store';
 
@@ -70,6 +74,14 @@ function saveDraft(patch: Partial<typeof EMPTY>) {
   Object.assign(draft, patch);
 }
 
+/** 重装回来等云端对账最多这么久（D-283）：没网也不能一直停在空白页 */
+const RESTORE_WAIT_MS = 8000;
+/** 这次启动等过了没有：选语言会让这一页重挂，不再等第二遍 */
+const restore = { checked: false };
+function markRestoreChecked() {
+  restore.checked = true;
+}
+
 /** 信号格：四格由矮到高，走到第几步亮几格 */
 const SIGNAL_HEIGHTS = [8, 12, 16, 20];
 
@@ -94,6 +106,29 @@ export default function OnboardingScreen() {
   const [gender, setGenderState] = useState<Gender>(draft.gender);
   const [pronoun, setPronounState] = useState(draft.pronoun);
   const [occupation, setOccupationState] = useState(draft.occupation);
+
+  // 重装回来的老用户（D-283）：登录还在就先等云端对一次账，不当成新人
+  const onboarded = useAppStore((s2) => s2.onboarded);
+  const [checking, setChecking] = useState(() => authConfigured() && !restore.checked);
+  useEffect(() => {
+    if (!authConfigured() || restore.checked) return;
+    let alive = true;
+    void (async () => {
+      try {
+        if (await signedInSession()) {
+          await Promise.race([reconcileNow(), new Promise((r) => setTimeout(r, RESTORE_WAIT_MS))]);
+          if (alive && useAppStore.getState().onboarded) showToast(t('欢迎回来'));
+        }
+      } catch {
+        // 对不上账就照常走开场
+      }
+      markRestoreChecked();
+      if (alive) setChecking(false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // 每次改动同时记进草稿：重挂后从草稿接着走
   const setStep = (v: Step) => {
@@ -126,17 +161,22 @@ export default function OnboardingScreen() {
 
   const finish = (withMore: boolean) => {
     const name = nickname.trim();
-    if (!name || !pref) return;
+    // 她填的时候存档刚好接回来了：不盖
+    if (!name || !pref || useAppStore.getState().onboarded) return;
     useAppStore.getState().setMe({
       nickname: name,
       gender: withMore ? gender : 'unspecified',
       pronoun: withMore ? pronoun.trim() || undefined : undefined,
       occupation: withMore ? occupation.trim() || undefined : undefined,
     });
-    useAppStore.getState().completeOnboarding(pref);
     saveDraft(EMPTY);
-    router.replace('/');
+    // onboarded 一变，下面的 Redirect 就带她走
+    useAppStore.getState().completeOnboarding(pref);
   };
+
+  // 存档在了（接回来的，或者刚填完的）：这一页让开，往哪落由桌面定
+  if (onboarded) return <Redirect href="/" />;
+  if (checking) return <View style={styles.screen} />;
 
   const topBar = (
     <View style={[styles.top, { marginTop: insets.top + 6 }]}>

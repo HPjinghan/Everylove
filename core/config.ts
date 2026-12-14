@@ -33,22 +33,22 @@ export const CONFIG = {
   baiduTtsPer: process.env.EXPO_PUBLIC_BAIDU_TTS_PER || '',
   baiduAsrDevPid: Number(process.env.EXPO_PUBLIC_BAIDU_ASR_DEV_PID) || 0,
 
-  /* ── 她的语音识别（D-139）：多语种通道按界面语言分流——默认只有日 / 韩走它，中 / 英仍走百度。
+  /* ── 她的语音识别（D-139 / D-282）：四门语言默认都走多语种通道；中 / 英在它认不成时换百度再认一次。
    *    通道供应商：eleven（ElevenLabs Scribe，与合成同一把 key，默认，D-241）或 whisper（Whisper 协议：Groq / OpenAI …，下面三项） ── */
   asr: {
     provider: (process.env.EXPO_PUBLIC_ASR_PROVIDER === 'whisper' ? 'whisper' : 'eleven') as 'eleven' | 'whisper',
     baseUrl: (process.env.EXPO_PUBLIC_ASR_BASE_URL || '').replace(/\/+$/, ''),
     apiKey: devOnly(process.env.EXPO_PUBLIC_ASR_API_KEY),
     model: process.env.EXPO_PUBLIC_ASR_MODEL || 'whisper-large-v3-turbo',
-    /** 哪些界面语言走这条通道：逗号分隔的语言码，或 all */
-    langs: process.env.EXPO_PUBLIC_ASR_LANGS || 'ja,ko',
+    /** 哪些界面语言走这条通道：逗号分隔的语言码，或 all（默认，D-282）；写成 ja,ko 就是中 / 英只走百度 */
+    langs: process.env.EXPO_PUBLIC_ASR_LANGS || 'all',
   },
 
   /* ── TA 的声音（D-241）：ElevenLabs，语音与电话同一个模型；不配则回落百度（只会中 / 英） ── */
   eleven: {
     apiKey: devOnly(process.env.EXPO_PUBLIC_ELEVENLABS_API_KEY),
     model: process.env.EXPO_PUBLIC_ELEVENLABS_MODEL || 'eleven_v4_turbo',
-    /** 日 / 韩识别的模型（Scribe） */
+    /** 她的语音识别的模型（Scribe） */
     asrModel: process.env.EXPO_PUBLIC_ELEVENLABS_ASR_MODEL || 'scribe_v2',
     /** 兜底音色 id（角色没选、音色池又空时按人称取） */
     voice: {

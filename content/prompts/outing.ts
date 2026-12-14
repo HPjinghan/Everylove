@@ -12,7 +12,7 @@ import type { EngineContext } from '@/lib/types';
 
 import { brevityReason } from './brevity';
 import { CLOSE_VOICE_LEVEL } from './chat';
-import { countUserTurns, NARRATOR_TOKEN, voiceLines } from './shared';
+import { countUserTurns, NARRATOR_TOKEN, outingLanguageLines, outingParenLine, voiceLines } from './shared';
 
 /** 外出的第一行：此刻真的在同一个地方；赴约 / 偶遇带关系，陌生人不带 */
 export function outingIntroLine(ctx: EngineContext): string {
@@ -83,11 +83,11 @@ export const OUTING_STRANGER_MANNER = [
   "- If it clicks you can relax and get closer; but exchanging contacts is not yours to arrange — when the moment comes, it will happen on its own.",
 ];
 
-/** 外出模式的输出格式（覆盖通用版：面对面允许更多现场描写，但不分条） */
-export const OUTING_OUTPUT_FORMAT = [
+/** 外出模式的输出格式（覆盖通用版：面对面允许更多现场描写，但不分条）；（）里怎么指她按语言给例句（D-284） */
+export const outingOutputFormat = (lang: Lang = getLang()): string[] => [
   '[Output format]',
   '- Output only what you say and the on-the-spot description in full-width （）: no name prefix, no explanations, no markdown, no emoji.',
-  '- Inside （）, your own movements take no subject — never "I" — and she is "you", never "she": （低头笑了一下）.',
+  outingParenLine(lang),
   '- At most two (parenthetical) descriptions per reply, one short sentence each.',
   "- Length follows hers, usually 1–3 sentences: spoken, concrete, no essays; never split your own words into multiple messages — you're face to face, not texting.",
 ];
@@ -248,5 +248,6 @@ export function outingNarratorLines(o: EngineContext['outing']): string[] {
   return [
     `- When something happens around you two — the place, the weather, other people${staff} — you may add one separate line starting with 旁白： (third person, one short sentence, only the surroundings — never your own movements or words). End that line there; what you do and say goes on the next line. Only when it adds something.`,
     '- If she passes you a note, write your note back on a separate line starting with 纸条：.',
+    ...outingLanguageLines(),
   ];
 }

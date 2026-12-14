@@ -29,6 +29,7 @@ import { aiRouteSync, engineLabel, engineOptions, enginePreference, setEnginePre
 import { ensurePortrait, imageKeyReady, portraitFor } from '@/lib/imagegen';
 import { updateBondMemory } from '@/lib/memory';
 import { authConfigured, isSignedIn, onAuthChange, sessionLabel, signedInSession, signOut } from '@/lib/auth';
+import { isBusy, withBusy } from '@/lib/busy';
 import { t } from '@/lib/i18n';
 import {
   DAILY_FREE_MB,
@@ -321,12 +322,15 @@ export default function MeScreen() {
     'before-payment': [t('没能打开购买'), t('稍后再试。')],
     unavailable: [t('稍后再试。')],
   };
+  // 从点下去到有结论（苹果面板出来之前、付完等服务器确认）整屏挡住（D-283）：不然这段时间还能点别的商品、滑回上一页
   const buyNow = async (productId: string) => {
-    const reply = BUY_REPLY[await buyIap(productId)];
+    if (isBusy()) return;
+    const reply = BUY_REPLY[await withBusy(() => buyIap(productId))];
     if (reply) showAlert(reply[0], reply[1]);
   };
   const doRestorePurchases = async () => {
-    showAlert((await restoreIap()) ? t('已恢复') : t('稍后再试。'));
+    if (isBusy()) return;
+    showAlert((await withBusy(restoreIap)) ? t('已恢复') : t('稍后再试。'));
   };
 
   /* ── 账号 · 云端（D-054/D-062）：登录在独立界面 /auth，这里只做入口与管理 ── */

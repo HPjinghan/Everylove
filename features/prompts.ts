@@ -38,8 +38,9 @@ import {
   nowLine,
   OUTING_MANNER,
   outingBeatLines,
-  OUTING_OUTPUT_FORMAT,
+  outingOutputFormat,
   OUTING_STRANGER_MANNER,
+  outingLanguageLines,
   outingIntroLine,
   outingMomentLine,
   outingSceneLine,
@@ -64,7 +65,7 @@ import {
   outingNarratorLines,
   placeRuleLines,
   SCENE_MANNER,
-  SCENE_OUTPUT_FORMAT,
+  sceneOutputFormat,
   sceneCastLines,
   sceneHeartLines,
   sceneQuietLines,
@@ -202,7 +203,7 @@ promptSections.register({ name: 'hard-rules', stable: true, modes: 'all', order:
 promptSections.register({ name: 'output-chat', stable: true, modes: ['square', 'bonded'], order: ORDER.output, lines: () => CHAT_OUTPUT_FORMAT });
 promptSections.register({ name: 'output-call', stable: true, modes: ['call'], order: ORDER.output, lines: () => CALL_MANNER });
 promptSections.register({ name: 'output-note', stable: true, modes: ['note'], order: ORDER.output, lines: () => HIS_NOTE_MANNER });
-promptSections.register({ name: 'output-outing', stable: true, modes: OUTING, order: ORDER.output, lines: () => OUTING_OUTPUT_FORMAT });
+promptSections.register({ name: 'output-outing', stable: true, modes: OUTING, order: ORDER.output, lines: () => outingOutputFormat() });
 promptSections.register({ name: 'output-post', stable: true, modes: POST, order: ORDER.output, lines: () => POST_OUTPUT_FORMAT });
 promptSections.register({ name: 'length-square', stable: true, modes: SQUARE, order: ORDER.length, lines: () => [SQUARE_LENGTH] });
 promptSections.register({ name: 'length-bonded', stable: true, modes: ['bonded'], order: ORDER.length, lines: () => BONDED_LENGTH });
@@ -227,7 +228,7 @@ promptSections.register({ name: 'scene-cast', stable: true, modes: SCENE, order:
 promptSections.register({ name: 'scene-her', stable: true, modes: SCENE, order: ORDER.user, lines: (ctx) => boundariesBlock(ctx.me) });
 promptSections.register({ name: 'scene-manner', stable: true, modes: SCENE, order: ORDER.manner, lines: () => SCENE_MANNER });
 promptSections.register({ name: 'scene-heart', stable: true, modes: SCENE, order: ORDER.markers, lines: (ctx) => sceneHeartLines(ctx.cast) });
-promptSections.register({ name: 'scene-output', stable: true, modes: SCENE, order: ORDER.output, lines: () => SCENE_OUTPUT_FORMAT });
+promptSections.register({ name: 'scene-output', stable: true, modes: SCENE, order: ORDER.output, lines: () => [...sceneOutputFormat(), ...outingLanguageLines()] });
 promptSections.register({ name: 'scene-where', modes: SCENE, order: ORDER.scene, lines: (ctx) => [sceneWhereLine(ctx)] });
 promptSections.register({ name: 'scene-now', turn: true, modes: SCENE, order: ORDER.now, lines: (_ctx, env) => [nowLine(env.now)] });
 promptSections.register({ name: 'scene-rules', turn: true, modes: SCENE, order: ORDER.manner + 2, lines: (ctx) => placeRuleLines(ctx.outing, true) });

@@ -15,6 +15,7 @@ import 'react-native-reanimated';
 import '@/features';
 
 import { SheetHost } from '@/components/action-sheet';
+import { BusyHost } from '@/components/busy';
 import { ToastHost } from '@/components/toast';
 import { shouldFrame, WebPhoneFrame } from '@/components/web-frame';
 import { applyTheme, Romance } from '@/constants/theme';
@@ -146,6 +147,7 @@ function RootLayout() {
           options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }}
         />
       </Stack>
+      <BusyHost />
       <ToastHost />
       <SheetHost />
       <StatusBar style="dark" />

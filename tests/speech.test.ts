@@ -12,12 +12,11 @@ import { asrChannelFor, defaultVoiceId, inVoicePool, voiceGenderOf, voicesFor, m
 
 describe('识别分流', () => {
   const both = { multi: true, baidu: true };
-  it('默认只有日 / 韩走多语种通道，中 / 英走百度；all = 全部走多语种', () => {
-    expect(asrChannelFor('zh', both)).toBe('baidu');
-    expect(asrChannelFor('en', both)).toBe('baidu');
-    expect(asrChannelFor('ja', both)).toBe('multi');
-    expect(asrChannelFor('ko', both)).toBe('multi');
-    expect(asrChannelFor('zh', both, 'all')).toBe('multi');
+  it('默认四门语言都走多语种通道（D-282）；配成 ja,ko 时中 / 英只走百度', () => {
+    for (const lang of ['zh', 'en', 'ja', 'ko'] as Lang[]) expect(asrChannelFor(lang, both), lang).toBe('multi');
+    expect(asrChannelFor('zh', both, 'ja,ko')).toBe('baidu');
+    expect(asrChannelFor('en', both, 'ja,ko')).toBe('baidu');
+    expect(asrChannelFor('ja', both, 'ja,ko')).toBe('multi');
     expect(multiAsrWanted('en', 'en, ja')).toBe(true);
   });
   it('百度不会的语言、多语种通道没接上 → none；只有多语种通道时中文也走它', () => {

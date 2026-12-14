@@ -8,6 +8,7 @@ import '@/features';
 import { BEAT_AFTER, buildChatSystemPrompt, buildChatSystemPromptParts, messageContextText, outingBeatLines, placeRuleLines, sceneQuietLines } from '@/content/prompts';
 import { PLACES, placeById } from '@/content/places';
 import { beats, speakerSegments, splitBeats } from '@/lib/engine';
+import { setLang } from '@/lib/i18n';
 import { spokeAloud, toSceneMessage } from '@/lib/outing';
 import { dayPartOf, featuredPlace, isOpen, presenceAt, sceneFor } from '@/lib/presence';
 import type { ChatMessage, EngineContext } from '@/lib/types';
@@ -208,5 +209,42 @@ describe('多人场的主持人', () => {
     expect(sys).toContain('[People here]');
     expect(sys).toContain("Doesn't know her");
     expect(placeRuleLines(ctx.outing, true).join('\n')).toContain('shushed 1 time');
+  });
+});
+
+describe('外出的写法按语言分（D-284）', () => {
+  const sys = (lang: 'zh' | 'en' | 'ja' | 'ko', mode: 'outing' | 'scene') => {
+    setLang(lang);
+    const ctx: EngineContext =
+      mode === 'outing'
+        ? { character: seed, mode, me, outing: { placeName: '街角咖啡馆', scene: '靠窗的位置。', kind: 'date' }, history: [], userText: '嗯' }
+        : { character: seed, mode, me, cast: [{ characterId: seed.id, name: '沈之言', identity: seed.identity, persona: '温润的讲师。' }], outing: { placeName: '街角咖啡馆', scene: '靠窗的位置。', kind: 'group' }, history: [], userText: '嗯' };
+    return buildChatSystemPrompt(ctx, NOW);
+  };
+
+  it('别的语言写明每一样都用哪门语言（地点的描写是中文笔记，旁白会跟着写成中文）；中文界面没有这一行', () => {
+    for (const mode of ['outing', 'scene'] as const) {
+      expect(sys('en', mode), mode).toContain('Everything you write is in English');
+      expect(sys('ja', mode), mode).toContain('Everything you write is in Japanese');
+      expect(sys('ko', mode), mode).toContain('Everything you write is in Korean');
+      expect(sys('zh', mode), mode).not.toContain('Everything you write is in');
+    }
+  });
+
+  it('（）里她是「你」：中文给中文例句，英文给英文例句——英文界面的这一行里没有中文例句', () => {
+    expect(sys('zh', 'outing')).toContain('（把杯子往你那边推了推）, never （把杯子往她那边推了推）');
+    const en = sys('en', 'outing');
+    expect(en).toContain('（slides the cup toward you）, never （slides the cup toward her）');
+    expect(en).not.toContain('把杯子往');
+    expect(sys('en', 'scene')).toContain('（slides the cup toward you）');
+  });
+
+  it('日 / 韩不点「彼女 / 그녀」的名（一提反而会写出来）', () => {
+    for (const lang of ['ja', 'ko'] as const) {
+      for (const mode of ['outing', 'scene'] as const) {
+        expect(sys(lang, mode), `${lang} ${mode}`).toContain('she is "you", never "she"');
+        expect(sys(lang, mode), `${lang} ${mode}`).not.toMatch(/彼女|그녀/);
+      }
+    }
   });
 });

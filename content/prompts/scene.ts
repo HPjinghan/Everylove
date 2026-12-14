@@ -5,9 +5,10 @@
  * 地点的规矩（安静 / 电影院）与一人场同一段（outing.ts placeRuleLines）。陌生人的好奇照样判分：每人一行 [好奇 名字 n]。
  */
 
+import { getLang, type Lang } from '@/lib/i18n';
 import type { EngineContext, SceneMember } from '@/lib/types';
 
-import { NARRATOR_TOKEN, NOTE_TOKEN } from './shared';
+import { NARRATOR_TOKEN, NOTE_TOKEN, sceneParenClause } from './shared';
 
 export const SCENE_HEART_PATTERN = /\[好奇\s+([^\]\s][^\]]*?)\s+(\d{1,3})\s*\]/g;
 
@@ -49,9 +50,10 @@ export function sceneHeartLines(cast: SceneMember[] | undefined): string[] {
   ];
 }
 
-export const SCENE_OUTPUT_FORMAT = [
+/** 多人场的输出格式；（）里怎么指她按语言给例句（D-284） */
+export const sceneOutputFormat = (lang: Lang = getLang()): string[] => [
   '[Output format]',
-  `- One line per speaker: "Name：（short action）what they say" — every line starts with a name, the action takes no subject and she is "you", never "she". The narrator: "${NARRATOR_TOKEN}：…" — only the place, the weather, staff; never anyone's movements or words. A note someone writes: "Name（${NOTE_TOKEN}）：…".`,
+  `- One line per speaker: "Name：（short action）what they say" — every line starts with a name, ${sceneParenClause(lang)}. The narrator: "${NARRATOR_TOKEN}：…" — only the place, the weather, staff; never anyone's movements or words. A note someone writes: "Name（${NOTE_TOKEN}）：…".`,
   '- Use the names exactly as listed. No markdown, no emoji, no explanations.',
   '- Keep it short: one to three lines in all, spoken and concrete.',
 ];
