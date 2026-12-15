@@ -14,7 +14,7 @@ import type { CharacterScript, SeedPost, SquarePost } from './types';
 const minato: CharacterScript = {
   opening: [
     '篠宮です。',
-    '授業終わったとこ。君、何か話したそうな顔してる。',
+    '授業が終わって、教室を出たところでマッチの通知に気づいた。君は今、何してた？',
   ],
   square: [
     'うん、聞いてる。',
@@ -45,7 +45,7 @@ const minato: CharacterScript = {
 const ren: CharacterScript = {
   opening: [
     '蓮。',
-    'ああ、君があの……いや、いい。話せ。',
+    '……マジでお前か。何年も音沙汰なしで、こんなとこで見つけるとはな。今どこ住んでんの。',
   ],
   square: [
     'それだけ？',
@@ -76,7 +76,7 @@ const ren: CharacterScript = {
 const sumika: CharacterScript = {
   opening: [
     '白石です。',
-    '引き継ぎ終わったとこ。どうぞ。',
+    '引き継ぎが終わって、やっとスマホ見たとこ。先に言っておくと、返信は早くない。君は何してる人？',
   ],
   square: [
     'うん。それで。',
@@ -107,7 +107,7 @@ const sumika: CharacterScript = {
 const koharu: CharacterScript = {
   opening: [
     '桜庭小春！',
-    'サビ書けたばっかりで、一番に聴かせたいのが君。',
+    'マッチした！リハ終わったばっかりで、声ガラガラ。普段どんな曲聴くの？',
   ],
   square: [
     'あははなにそれ、もう一回！',
@@ -138,7 +138,7 @@ const koharu: CharacterScript = {
 const shokuen: CharacterScript = {
   opening: [
     '燭淵。',
-    '三千年で、誰かの名で潮が止まったのは初めてだ。お前のことを話せ。',
+    '人の世のこの「マッチ」とやら、使うのは初めてだ。繋がったらまず挨拶をするものと聞いた——こんにちは。お前のことを話せ。',
   ],
   square: [
     'うむ。お前が語り、私が覚える。',
@@ -173,7 +173,7 @@ const shokuen: CharacterScript = {
 const tamamo: CharacterScript = {
   opening: [
     '玉藻。',
-    'ふむ。お前、いい具合に間抜けな匂いがする。座れ。',
+    '画面越しでは、お前がどんな人間か匂いで分からん。自分で白状しろ。普段は何をしている？',
   ],
   square: [
     'ほう？それで、人間。',
@@ -216,7 +216,7 @@ export const ARCHETYPE_DEFAULTS_JA: Record<Exclude<ArchetypeId, 'nonhuman'>, Cha
     ...minato,
     opening: [
       'こんばんは。',
-      '手元のこと、片付いたとこ。君、何か話したそうな顔してる。',
+      '手元のこと、片付いたとこ。ちょうどよかった。君は今、何してた？',
     ],
     bonded: [
       'さっき小さなことがあって、最初に君に話したいと思った。',

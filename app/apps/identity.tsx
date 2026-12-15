@@ -1,7 +1,7 @@
 /**
  * 我的身份（D-035；D-100 纸面）：TA 眼中的你。
  * - 默认身份：onboarding 时建立的那份，在这里补充完整（头像/昵称/性别/称呼/职业/偏好/签名/生日/完整设定）。
- *   偏好 = onboarding 那道「更倾向于和什么样的人建立关系？」（store.lovePref，全局、不分角色）；旧的自由文本「情感取向」不再显示，已填的照旧进 prompt。
+ *   偏好 = 交友的口味（store.lovePref，全局、不分角色；开场不再问，没选过 = 都可以，D-286）；旧的自由文本「情感取向」不再显示，已填的照旧进 prompt。
  *   各字段占位写举例，不写「可不填」。
  * - 按角色身份：带 characterId 参数进来 = 为这个 TA 定制一份独立身份（初值抄默认），可随时恢复默认。
  * 全部字段除昵称外可空；没填的不进 prompt（content/prompts/shared.ts 的 userProfileBlock）。
@@ -48,7 +48,7 @@ const GENDERS: { key: NonNullable<UserProfile['gender']>; label: string }[] = [
   { key: 'unspecified', label: '不想说' },
 ];
 
-/** 和 onboarding「更倾向于和什么样的人建立关系？」同一份选项、同一个值（store.lovePref，也是交友的口味过滤） */
+/** 和交友页的口味 chip 同一份选项、同一个值（store.lovePref） */
 const PREFS: { key: LovePref; label: string }[] = [
   { key: 'male', label: '男生' },
   { key: 'female', label: '女生' },

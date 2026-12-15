@@ -56,6 +56,17 @@ describe('种子角色按语言分发', () => {
     setLang('en');
     expect(scriptFor({ ...custom, lang: undefined }).persona).toContain('childhood-friend');
   });
+  it('种子的第一句是交友软件上刚配上时发的消息，不是当面说的话（D-287）', () => {
+    // 原来那几句：看得见她的脸、闻得到她、叫她坐下
+    const faceToFace = /像是有话想说|身上有股|坐$|look like|smell nicely|Sit$|顔してる|匂いがする|座れ$|얼굴인데|냄새가 나네|앉아$/;
+    for (const lang of ['zh', 'en', 'ja', 'ko'] as const) {
+      for (const c of seedCharactersFor(lang)) {
+        const opening = scriptFor(c).opening;
+        expect(opening, c.id).toHaveLength(2);
+        for (const line of opening) expect(line, `${c.id}: ${line}`).not.toMatch(faceToFace);
+      }
+    }
+  });
 });
 
 describe('系统层与模板按语言', () => {

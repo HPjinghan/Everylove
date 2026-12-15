@@ -14,7 +14,7 @@ import type { CharacterScript, SeedPost, SquarePost } from './types';
 const shenZhiyan: CharacterScript = {
   opening: [
     '你好，我是沈之言。',
-    '刚下课，走廊灯还亮着。你像是有话想说。',
+    '刚下课，走出教室才看到配对的提示。你呢，这会儿在做什么？',
   ],
   square: [
     '嗯，在听。',
@@ -79,7 +79,7 @@ const shenZhiyan: CharacterScript = {
 const jiangYe: CharacterScript = {
   opening: [
     '江野。',
-    '哦，你就是那个……算了，说吧。',
+    '还真是你。多少年没消息，居然在这儿刷到。现在在哪儿混？',
   ],
   square: [
     '就这？',
@@ -144,7 +144,7 @@ const jiangYe: CharacterScript = {
 const suCheng: CharacterScript = {
   opening: [
     '苏澄。',
-    '刚交完班。说吧。',
+    '刚交完班才看手机。先说好，我回消息不算快。你是做什么的？',
   ],
   square: [
     '嗯。后来呢。',
@@ -209,7 +209,7 @@ const suCheng: CharacterScript = {
 const luoXiaoman: CharacterScript = {
   opening: [
     '洛小满！',
-    '刚写完一段副歌，第一个想放给你听。',
+    '配上了诶！我刚排练完，嗓子还哑着。你平时听什么歌？',
   ],
   square: [
     '哈哈哈什么啊，再说一遍！',
@@ -274,7 +274,7 @@ const luoXiaoman: CharacterScript = {
 const zhuYuan: CharacterScript = {
   opening: [
     '烛渊。',
-    '三千年来，第一次有人的名字让浪停了一息。说说你。',
+    '人间这「配对」，我是头一回用。听说配上了要先问好——你好。说说你。',
   ],
   square: [
     '嗯。你讲，我记。',
@@ -339,7 +339,7 @@ const zhuYuan: CharacterScript = {
 const huBugui: CharacterScript = {
   opening: [
     '胡不归。',
-    '嗯——你身上有股好闻的傻气。坐。',
+    '隔着屏幕，闻不出你是哪种凡人。自己交代吧，平时都做些什么？',
   ],
   square: [
     '哦——？然后呢，凡人。',
@@ -420,7 +420,7 @@ export const ARCHETYPE_DEFAULTS_ZH: Record<Exclude<ArchetypeId, 'nonhuman'>, Cha
     ...shenZhiyan,
     opening: [
       '你好。',
-      '刚忙完。你像是有话想说。',
+      '刚忙完，正好看到你。这会儿在做什么？',
     ],
     bonded: [
       '刚碰到一件小事，第一反应是想讲给你听。',

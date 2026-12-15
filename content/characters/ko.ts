@@ -15,7 +15,7 @@ import type { CharacterScript, SeedPost, SquarePost } from './types';
 const seohan: CharacterScript = {
   opening: [
     '윤서한이야.',
-    '방금 수업 끝났어. 너, 뭔가 할 말 있는 얼굴인데.',
+    '수업 끝나고 강의실 나오다가 매칭 알림 봤어. 넌 지금 뭐 하고 있었어?',
   ],
   square: [
     '응, 듣고 있어.',
@@ -46,7 +46,7 @@ const seohan: CharacterScript = {
 const taeoh: CharacterScript = {
   opening: [
     '강태오.',
-    '아, 네가 그…… 됐다. 말해.',
+    '……진짜 너네. 몇 년을 소식도 없더니 여기서 보냐. 지금 어디 살아?',
   ],
   square: [
     '그게 다야?',
@@ -77,7 +77,7 @@ const taeoh: CharacterScript = {
 const suhyeon: CharacterScript = {
   opening: [
     '차수현.',
-    '방금 인계 끝났어. 말해.',
+    '인계 끝나고 이제야 폰 봤어. 미리 말해 두는데, 답장 빠른 편은 아니야. 넌 무슨 일 해?',
   ],
   square: [
     '응. 그래서.',
@@ -108,7 +108,7 @@ const suhyeon: CharacterScript = {
 const bom: CharacterScript = {
   opening: [
     '나봄!',
-    '방금 후렴 다 썼는데, 제일 먼저 들려주고 싶은 게 너야.',
+    '매칭됐다! 방금 합주 끝나서 목이 다 쉬었어. 평소에 무슨 노래 들어?',
   ],
   square: [
     '하하하 뭐야, 한 번만 더!',
@@ -139,7 +139,7 @@ const bom: CharacterScript = {
 const chokyeon: CharacterScript = {
   opening: [
     '촉연.',
-    '삼천 년 만에 누군가의 이름에 파도가 멈췄다. 그대 이야기를 해 보아라.',
+    '인간 세상의 이 「매칭」이란 것, 써 보는 건 처음이다. 이어지면 먼저 인사를 건네는 법이라 들었다——반갑다. 그대 이야기를 해 보아라.',
   ],
   square: [
     '그래. 그대가 말하고 내가 기억한다.',
@@ -174,7 +174,7 @@ const chokyeon: CharacterScript = {
 const yeoubi: CharacterScript = {
   opening: [
     '여우비.',
-    '흠. 너, 적당히 어리바리한 냄새가 나네. 앉아.',
+    '화면 너머로는 네가 어떤 인간인지 냄새로 알 수가 없네. 그러니 직접 불어. 평소에 뭐 하고 지내?',
   ],
   square: [
     '오? 그래서, 인간.',
@@ -217,7 +217,7 @@ export const ARCHETYPE_DEFAULTS_KO: Record<Exclude<ArchetypeId, 'nonhuman'>, Cha
     ...seohan,
     opening: [
       '안녕.',
-      '하던 일 방금 끝냈어. 너, 뭔가 할 말 있는 얼굴인데.',
+      '하던 일 방금 끝냈어. 마침 잘 됐네. 넌 지금 뭐 하고 있었어?',
     ],
     bonded: [
       '아까 작은 일이 있었는데 제일 먼저 너한테 말하고 싶었어.',

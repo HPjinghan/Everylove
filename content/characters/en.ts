@@ -14,7 +14,7 @@ import type { CharacterScript, SeedPost, SquarePost } from './types';
 const ethan: CharacterScript = {
   opening: [
     "Hi. I'm Ethan.",
-    "Just got out of class. You look like you've got something on your mind.",
+    'Just got out of class and saw that we matched. What are you up to right now?',
   ],
   square: [
     "Mm. I'm listening.",
@@ -49,7 +49,7 @@ const ethan: CharacterScript = {
 const kai: CharacterScript = {
   opening: [
     'Kai.',
-    "Oh, so you're the one who… forget it. Talk.",
+    "Huh. It's actually you. Years of nothing, and I find you on here. Where'd you end up?",
   ],
   square: [
     "That's it?",
@@ -80,7 +80,7 @@ const kai: CharacterScript = {
 const claire: CharacterScript = {
   opening: [
     'Claire.',
-    'Just handed over my shift. Go on.',
+    "Just handed over my shift and looked at my phone. Fair warning, I'm slow to reply. What do you do?",
   ],
   square: [
     'Mm. And then.',
@@ -115,7 +115,7 @@ const claire: CharacterScript = {
 const mia: CharacterScript = {
   opening: [
     'Mia!',
-    "Just finished a chorus and you're the first one I want to play it for.",
+    'We matched!! Just got out of rehearsal and my voice is wrecked. What do you listen to?',
   ],
   square: [
     'Hahaha what, say that again!',
@@ -146,7 +146,7 @@ const mia: CharacterScript = {
 const vael: CharacterScript = {
   opening: [
     'Vael.',
-    'Three thousand years, and yours is the first name that made the tide pause. Tell me about you.',
+    "This 'matching' is new to me. I am told one greets the other first. So: hello. Tell me about you.",
   ],
   square: [
     'Mm. You tell it; I will remember.',
@@ -181,7 +181,7 @@ const vael: CharacterScript = {
 const fenna: CharacterScript = {
   opening: [
     'Fenna.',
-    'Hm. You smell nicely foolish. Sit.',
+    "Can't sniff out what kind of mortal you are through a screen. So confess. What do you get up to?",
   ],
   square: [
     'Oh? And then, mortal.',
@@ -228,7 +228,7 @@ export const ARCHETYPE_DEFAULTS_EN: Record<Exclude<ArchetypeId, 'nonhuman'>, Cha
     ...ethan,
     opening: [
       'Hi.',
-      "Just finished up. You look like you've got something on your mind.",
+      'Just finished up, good timing. What are you up to right now?',
     ],
     bonded: [
       'Something small happened and my first instinct was to tell you.',

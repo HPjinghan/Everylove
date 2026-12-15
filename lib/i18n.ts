@@ -1045,6 +1045,7 @@ const en: Record<string, string> = {
   '在浏览器里允许这个网页用麦克风后再试。': 'Allow this page to use the microphone in your browser, then try again.',
   '已有账号？': 'Already have an account?',
   '语言': 'Language',
+  '注册以存储数据': 'Sign up to save your data', '去登录': 'Sign in', '没有账号？': 'No account yet?', '去注册': 'Sign up',
   // __EN_END__
 };
 
@@ -2057,6 +2058,7 @@ const ja: Record<string, string> = {
   '在浏览器里允许这个网页用麦克风后再试。': 'ブラウザでこのページのマイクを許可してからもう一度。',
   '已有账号？': 'アカウントをお持ちの方',
   '语言': '言語',
+  '注册以存储数据': '登録してデータを保存', '去登录': 'ログイン', '没有账号？': 'アカウントをお持ちでない方', '去注册': '新規登録',
   // __JA_END__
 };
 
@@ -3053,6 +3055,7 @@ const ko: Record<string, string> = {
   '在浏览器里允许这个网页用麦克风后再试。': '브라우저에서 이 페이지의 마이크를 허용한 뒤 다시 시도해 주세요.',
   '已有账号？': '계정이 있으신가요?',
   '语言': '언어',
+  '注册以存储数据': '가입하고 데이터를 저장하세요', '去登录': '로그인', '没有账号？': '계정이 없으신가요?', '去注册': '가입하기',
   // __KO_END__
 };
 

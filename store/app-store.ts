@@ -155,7 +155,7 @@ interface AppState {
   /** 语音时长（D-210）：订阅每天的额度、买的分钟包、新用户送的通话 */
   voice: VoiceTime;
 
-  completeOnboarding: (pref: LovePref) => void;
+  completeOnboarding: () => void;
   setLanguage: (l: Lang) => void;
   /** 新手流逃生门 / 完成（D-058） */
   setIntroDone: () => void;
@@ -380,7 +380,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       ...initialData,
 
-      completeOnboarding: (pref) => set({ onboarded: true, lovePref: pref }),
+      completeOnboarding: () => set({ onboarded: true }),
 
       setLanguage: (l) => {
         setLang(l);

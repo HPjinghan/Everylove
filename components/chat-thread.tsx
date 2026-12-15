@@ -432,10 +432,8 @@ const Bubble = memo(function Bubble({
           <View>
             <Image source={{ uri: msg.imageUri }} style={styles.photo} contentFit="cover" />
             {msg.text ? <Text style={[styles.photoCaption, !textDark && styles.mediaHintLight]}>{msg.text}</Text> : null}
-            {/* 她的照片（D-073）：TA 看图中 / 没看清给提示；描述本身不上屏 */}
-            {msg.mediaStatus === 'pending' ? (
-              <Text style={[styles.mediaHint, !textDark && styles.mediaHintLight]}>{t('TA 在看…')}</Text>
-            ) : msg.mediaStatus === 'failed' ? (
+            {/* 她的照片（D-073）：没看清才给提示；TA 在看的那几秒照片下面不写字（D-288），描述本身不上屏 */}
+            {msg.mediaStatus === 'failed' ? (
               <Text style={[styles.mediaHint, !textDark && styles.mediaHintLight]}>{t('TA 没看清这张')}</Text>
             ) : null}
           </View>

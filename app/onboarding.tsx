@@ -1,7 +1,7 @@
 /**
  * Onboarding（D-035；D-265 开机设置）：像给一部新手机做开机设置——一屏只问一件事，上方的信号格一格一格亮起来。
- * 语言 → 昵称（必填）→「更倾向于和什么样的人建立关系」（必选：既是全性向声明，也是交友推荐的口味过滤）
- * → 性别 / 称呼 / 职业（可跳过）；生日与完整设定在 设置 → 我的身份 里补充（D-222），也能为单个角色使用不同身份。
+ * 语言 → 昵称（必填）→ 性别 / 称呼 / 职业（可跳过）；生日与完整设定在 设置 → 我的身份 里补充（D-222），也能为单个角色使用不同身份。
+ * 不问想认识什么样的人（D-286）：进去谁都能刷到，口味在交友页自己收窄。
  * 语言步（D-285）：顶上一个地球仪、不写字；点一门语言就地选中，这一屏的字当场换成它，再点「继续」往下——
  * 不再把几门语言并排写在一个按钮上。底部「已有账号？登录」（D-096 → D-125，outline 按钮）：换了手机的老用户
  * 直接登录把 TA 们接回来，不重走新手流。
@@ -37,7 +37,7 @@ import { Romance, themed } from '@/constants/theme';
 import { authConfigured, signedInSession } from '@/lib/auth';
 import { getLang, t, type Lang } from '@/lib/i18n';
 import { reconcileNow } from '@/lib/sync';
-import type { LovePref, UserProfile } from '@/lib/types';
+import type { UserProfile } from '@/lib/types';
 import { useAppStore } from '@/store/app-store';
 
 const LANGS: { key: Lang; label: string }[] = [
@@ -47,14 +47,6 @@ const LANGS: { key: Lang; label: string }[] = [
   { key: 'ko', label: '한국어' },
 ];
 
-/** 口味选项：「偏好::」语境键（D-223）——中文与性别选项同字，外语另译（Men / Women 而不是 Male / Female） */
-const PREFS: { key: LovePref; label: string }[] = [
-  { key: 'male', label: '偏好::男生' },
-  { key: 'female', label: '偏好::女生' },
-  { key: 'any', label: '偏好::都可以' },
-  { key: 'nonhuman', label: '偏好::非人类' },
-];
-
 const GENDERS: { key: NonNullable<UserProfile['gender']>; label: string }[] = [
   { key: 'female', label: '女生' },
   { key: 'male', label: '男生' },
@@ -62,13 +54,13 @@ const GENDERS: { key: NonNullable<UserProfile['gender']>; label: string }[] = [
   { key: 'unspecified', label: '不想说' },
 ];
 
-type Step = 'lang' | 'name' | 'pref' | 'more';
-const STEPS: Step[] = ['lang', 'name', 'pref', 'more'];
+type Step = 'lang' | 'name' | 'more';
+const STEPS: Step[] = ['lang', 'name', 'more'];
 
 type Gender = NonNullable<UserProfile['gender']>;
 
 /** 新手流的草稿：跨过「选语言 → 整棵重挂」那一下；走完清空 */
-const EMPTY = { step: 'lang' as Step, nickname: '', pref: null as LovePref | null, gender: 'unspecified' as Gender, pronoun: '', occupation: '' };
+const EMPTY = { step: 'lang' as Step, nickname: '', gender: 'unspecified' as Gender, pronoun: '', occupation: '' };
 const draft = { ...EMPTY };
 /** 草稿只从这里改（组件里不直接动模块级的东西） */
 function saveDraft(patch: Partial<typeof EMPTY>) {
@@ -83,8 +75,8 @@ function markRestoreChecked() {
   restore.checked = true;
 }
 
-/** 信号格：四格由矮到高，走到第几步亮几格 */
-const SIGNAL_HEIGHTS = [8, 12, 16, 20];
+/** 信号格：一步一格、由矮到高，走到第几步亮几格 */
+const SIGNAL_HEIGHTS = [8, 14, 20];
 
 function Signal({ lit }: { lit: number }) {
   return (
@@ -103,7 +95,6 @@ export default function OnboardingScreen() {
 
   const [step, setStepState] = useState<Step>(draft.step);
   const [nickname, setNicknameState] = useState(draft.nickname);
-  const [pref, setPrefState] = useState<LovePref | null>(draft.pref);
   const [gender, setGenderState] = useState<Gender>(draft.gender);
   const [pronoun, setPronounState] = useState(draft.pronoun);
   const [occupation, setOccupationState] = useState(draft.occupation);
@@ -140,10 +131,6 @@ export default function OnboardingScreen() {
     saveDraft({ nickname: v });
     setNicknameState(v);
   };
-  const setPref = (v: LovePref) => {
-    saveDraft({ pref: v });
-    setPrefState(v);
-  };
   const setGender = (v: Gender) => {
     saveDraft({ gender: v });
     setGenderState(v);
@@ -163,7 +150,7 @@ export default function OnboardingScreen() {
   const finish = (withMore: boolean) => {
     const name = nickname.trim();
     // 她填的时候存档刚好接回来了：不盖
-    if (!name || !pref || useAppStore.getState().onboarded) return;
+    if (!name || useAppStore.getState().onboarded) return;
     useAppStore.getState().setMe({
       nickname: name,
       gender: withMore ? gender : 'unspecified',
@@ -172,7 +159,7 @@ export default function OnboardingScreen() {
     });
     saveDraft(EMPTY);
     // onboarded 一变，下面的 Redirect 就带她走
-    useAppStore.getState().completeOnboarding(pref);
+    useAppStore.getState().completeOnboarding();
   };
 
   // 存档在了（接回来的，或者刚填完的）：这一页让开，往哪落由桌面定
@@ -260,39 +247,12 @@ export default function OnboardingScreen() {
           maxLength={12}
           autoFocus
           returnKeyType="next"
-          onSubmitEditing={() => ok && setStep('pref')}
+          onSubmitEditing={() => ok && setStep('more')}
           style={styles.bigInput}
         />
       </>
     );
-    footer = <Button label={t('继续')} disabled={!ok} onPress={() => setStep('pref')} />;
-  } else if (step === 'pref') {
-    body = (
-      <>
-        <Text style={styles.question}>{t('更倾向于和什么样的人建立关系？')}</Text>
-        <View style={styles.options}>
-          {PREFS.map((o) => {
-            const on = pref === o.key;
-            return (
-              <Pressable
-                key={o.key}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.optionPressed]}
-                onPress={() => setPref(o.key)}>
-                <Text style={styles.optionText}>{t(o.label)}</Text>
-                {on ? (
-                  <View style={styles.check}>
-                    <IconSymbol name="checkmark" size={13} color={Romance.bg} />
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </>
-    );
-    footer = <Button label={t('继续')} disabled={!pref} onPress={() => setStep('more')} />;
+    footer = <Button label={t('继续')} disabled={!ok} onPress={() => setStep('more')} />;
   } else {
     body = (
       <>
